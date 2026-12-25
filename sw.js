@@ -1,5 +1,5 @@
 // Makes the app work offline. Fresh files win when there's a connection; the cache is the fallback.
-const CACHE = 'arabic101-v4';
+const CACHE = 'arabic101-v5';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'fonts/noto-naskh-arabic-arabic-wght-normal.woff2', 'fonts/readex-pro-latin-wght-normal.woff2', 'fonts/readex-pro-latin-ext-wght-normal.woff2',
