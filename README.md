@@ -1,1 +1,41 @@
-# Arabic-101
+# Arabic 101
+
+A free web app for learning **Egyptian Arabic** (the Cairo dialect), from the alphabet to everyday conversation. It is built for a phone, works offline once opened, and needs no account.
+
+## What's in it
+
+- **28 lessons.** Eight on the alphabet, which you can skip, then 20 units covering roughly A1 and A2 on the CEFR scale.
+- **Six short steps in each unit:** two sets of new words, patterns, a conversation to listen to and read, speaking practice, and a speed round.
+- **A daily review** that brings each word back shortly before you would forget it.
+- **Missions** that take you into real Egyptian outside the app.
+- **My words**, for adding what you pick up from songs, films and people, so the app stays useful after the last unit.
+
+[docs/METHOD.md](docs/METHOD.md) explains the research behind it and how the levels work.
+
+## Good to know
+
+- Progress is saved only in your browser on that device. Use Settings to save a backup.
+- Sound uses the device's own Arabic voice. That is normally a Modern Standard voice, so Egyptian pronunciation is approximate. The Latin spelling shows the Cairo pronunciation.
+- The Arabic hasn't been reviewed by a native speaker yet. Corrections are welcome.
+
+## Working on it
+
+There is no build step. It is plain HTML, CSS and JavaScript.
+
+```sh
+npm start   # serve at http://localhost:8101
+npm test    # check the lesson content and the engine
+```
+
+| Where | What |
+| --- | --- |
+| `js/content/` | All lessons, as plain data. Start here to fix or add Arabic. |
+| `js/exercises.js` | Turns lessons into exercises |
+| `js/srs.js` | Review scheduling, using [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) |
+| `js/store.js` | Saved progress and backups |
+| `js/views.js`, `js/player.js` | Screens |
+| `sw.js` | Offline support. List any new file here. |
+
+The tests compare each Arabic phrase with its Latin spelling, consonant by consonant, which catches most typos.
+
+Bundled third-party work: ts-fsrs (MIT), Noto Naskh Arabic and Readex Pro (SIL Open Font License). Licences sit next to the files.

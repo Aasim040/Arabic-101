@@ -1,0 +1,340 @@
+import { h, icon } from './dom.js';
+import { ar, latin, sounds, soundButton, rich, button } from './ui.js';
+import { letterForms, normalise } from './arabic.js';
+import { NON_JOINERS } from './content/letters.js';
+import { say, hush, hasVoice } from './speech.js';
+import { shuffle, distractors } from './exercises.js';
+import { state, save, logTime } from './store.js';
+
+const MAX_SECONDS_PER_ITEM = 90; // don't count time when the phone was put down
+
+/** The full-screen frame shared by lessons, review and the speed round. */
+function frame(root, onExit) {
+  const bar = h('i');
+  const stage = h('div', { class: 'stage' });
+  const foot = h('div', { class: 'foot' });
+  const exit = h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Leave', onclick: () => { hush(); onExit(); } }, icon('close'));
+  const meter = h('div', { class: 'meter' }, bar);
+  const status = h('span', { class: 'player-status' });
+  root.replaceChildren(h('div', { class: 'player' }, h('header', { class: 'player-top' }, exit, meter, status), stage, foot));
+  return {
+    status,
+    progress(fraction) { bar.style.width = `${Math.round(fraction * 100)}%`; },
+    show(body, footer) {
+      stage.replaceChildren(...[body].flat().filter(Boolean));
+      foot.replaceChildren(...[footer].flat().filter(Boolean));
+      stage.scrollTop = 0;
+    },
+    foot,
+  };
+}
+
+function stopwatch(strand) {
+  let last = Date.now();
+  return (reviews = 0) => {
+    const seconds = Math.min(MAX_SECONDS_PER_ITEM, (Date.now() - last) / 1000);
+    last = Date.now();
+    logTime(strand, seconds, reviews);
+  };
+}
+
+const autoplay = (phrase) => { if (state.settings.autoplay) say(phrase); };
+
+/** Play a queue of exercises. Missed ones return at the end. */
+export function play(root, { queue, strand, onExit, onDone }) {
+  const ui = frame(root, onExit);
+  const items = [...queue];
+  const tick = stopwatch(strand);
+  let index = 0;
+  let missed = 0;
+
+  const next = () => {
+    tick();
+    hush();
+    index += 1;
+    if (index >= items.length) onDone({ missed });
+    else render();
+  };
+
+  const verdict = (right, item, answer) => {
+    if (!right) {
+      missed += 1;
+      items.push(item.options ? { ...item, options: shuffle(item.options) } : item);
+    }
+    ui.foot.replaceChildren(h('div', { class: `verdict ${right ? 'good' : 'bad'}`, role: 'status' },
+      h('div', {}, h('strong', {}, right ? 'Correct' : 'Not quite. You’ll see this one again.'), answer || null),
+      button('Continue', next)));
+    ui.foot.querySelector('.btn').focus({ preventScroll: true });
+  };
+
+  function render() {
+    ui.progress(index / items.length);
+    const item = items[index];
+    VIEWS[item.type](item, { ui, next, verdict });
+  }
+  render();
+}
+
+const wordFace = (w) => [ar(w.ar, 'huge'), latin(w.tr)];
+
+const VIEWS = {
+  word({ word }, { ui, next }) {
+    ui.show([
+      h('p', { class: 'ask' }, 'New word'),
+      h('div', { class: 'face' }, wordFace(word), h('p', { class: 'meaning' }, word.en), sounds(word)),
+      word.root ? h('p', { class: 'aside' }, 'Root ', ar(word.root, 'inline', true)) : null,
+      h('p', { class: 'hint' }, 'Say it out loud before you go on.'),
+    ], button('Got it', next));
+    autoplay(word);
+  },
+
+  note({ note }, { ui, next }) {
+    ui.show([h('h2', { class: 'note-title' }, note.title), h('p', { class: 'note-body' }, rich(note.body))], button('Continue', next));
+  },
+
+  letter({ letter }, { ui, next }) {
+    const joins = !NON_JOINERS.has(letter.ch);
+    ui.show([
+      h('div', { class: 'letter-head' },
+        h('div', {}, h('h2', {}, letter.name), h('p', { class: 'meaning' }, 'Sounds like ', h('b', {}, letter.sound))),
+        tracer(letter.ch)),
+      h('p', { class: 'note-body' }, letter.tip),
+      h('div', { class: 'forms' }, letterForms(letter.ch, joins).reverse().map(([name, shape]) => h('div', {}, ar(shape, 'form', true), h('small', {}, name)))),
+      h('div', { class: 'example' }, ar(letter.ex.ar, 'big', true), h('span', { class: 'latin' }, letter.ex.tr), h('span', {}, letter.ex.en), soundButton(letter.ex)),
+    ], button('Got it', next));
+    autoplay(letter.ex);
+  },
+
+  choice(item, { ui, verdict }) {
+    const { word, options, ask } = item;
+    const toArabic = ask === 'recall';
+    const spoken = word.say || word;
+    const prompt = {
+      read: () => h('div', { class: 'face' }, ar(word.ar, 'huge')),
+      listen: () => h('div', { class: 'face' }, sounds(word)),
+      recall: () => h('div', { class: 'face' }, h('p', { class: 'meaning big' }, word.en)),
+    }[ask]();
+    const label = { read: 'What does this mean?', listen: 'What do you hear?', recall: 'Which one is it?' }[ask];
+    choose(ui, [h('p', { class: 'ask' }, word.say ? 'Match the letter and its sound' : label), prompt], options, word,
+      (o) => (toArabic ? ar(o.ar, 'big') : o.en),
+      (right) => {
+        if (ask !== 'listen') say(spoken);
+        verdict(right, item, h('span', {}, ar(word.ar, 'inline'), ' ', h('span', { class: 'latin' }, word.tr), ' ', word.en));
+      }, toArabic);
+    if (ask === 'listen') say(word);
+  },
+
+  hear(item, { ui, verdict }) {
+    const { letter, options } = item;
+    choose(ui, [h('p', { class: 'ask' }, 'Which letter is in the word you hear?'), h('div', { class: 'face' }, sounds(letter.ex))], options, letter,
+      (o) => ar(o.ch, 'big', true),
+      (right) => verdict(right, item, h('span', {}, ar(letter.ex.ar, 'inline', true), ' ', h('span', { class: 'latin' }, letter.ex.tr), ' ', letter.ex.en)), true);
+    say(letter.ex);
+  },
+
+  question(item, { ui, verdict }) {
+    const { q, options, answer } = item.question;
+    choose(ui, [h('p', { class: 'ask' }, 'What happened?'), h('h2', { class: 'note-title' }, q)], options, options[answer], (o) => o,
+      (right) => verdict(right, item, h('span', {}, options[answer])));
+  },
+
+  decode({ word }, { ui, next }) {
+    const answer = h('div', { class: 'reveal', hidden: true }, h('span', { class: 'latin' }, word.tr), h('p', { class: 'meaning' }, word.en), sounds(word));
+    ui.show([h('p', { class: 'ask' }, 'Read this out loud, right to left'), h('div', { class: 'face' }, ar(word.ar, 'huge', true), answer)],
+      button('Check', () => { answer.hidden = false; say(word); ui.foot.replaceChildren(button('Continue', next)); }));
+  },
+
+  build(item, { ui, verdict }) {
+    const { sentence, target, tiles } = item;
+    const picked = [];
+    const line = h('div', { class: 'build-line ar', dir: 'rtl', lang: 'ar-EG', 'aria-label': 'Your sentence' });
+    const bank = h('div', { class: 'bank', dir: 'rtl' });
+    const check = button('Check', () => {
+      const right = normalise(picked.map((i) => tiles[i]).join(' ')) === normalise(target.join(' '));
+      line.classList.add(right ? 'good' : 'bad');
+      ui.foot.parentElement.querySelectorAll('.tile').forEach((t) => { t.disabled = true; });
+      say(sentence);
+      verdict(right, item, h('span', {}, ar(sentence.ar, 'inline'), ' ', h('span', { class: 'latin' }, sentence.tr)));
+    });
+    const draw = () => {
+      line.replaceChildren(...picked.map((i, at) => tile(i, () => { picked.splice(at, 1); draw(); })));
+      bank.replaceChildren(...tiles.map((_, i) => {
+        const t = tile(i, () => { picked.push(i); draw(); });
+        if (picked.includes(i)) { t.disabled = true; t.classList.add('used'); }
+        return t;
+      }));
+      check.disabled = picked.length === 0;
+    };
+    const tile = (i, onclick) => h('button', { type: 'button', class: 'tile', onclick }, ar(tiles[i]));
+    draw();
+    ui.show([h('p', { class: 'ask' }, 'Build this in Egyptian'), h('h2', { class: 'note-title' }, sentence.en), line, bank], check);
+  },
+
+  story({ story }, { ui, next }) {
+    let playing = false;
+    const rows = story.lines.map((line) => {
+      const english = h('p', { class: 'line-en', hidden: true }, line.en);
+      const row = h('button', { type: 'button', class: 'line', onclick: () => { playing = false; english.hidden = !english.hidden; say(line); } },
+        h('small', {}, line.who), ar(line.ar, 'mid'), latin(line.tr), english);
+      return row;
+    });
+    const playAll = async () => {
+      if (playing) { playing = false; hush(); return; }
+      playing = true;
+      for (const [i, line] of story.lines.entries()) {
+        if (!playing || !rows[i].isConnected) break;
+        rows.forEach((r, j) => r.classList.toggle('now', j === i));
+        rows[i].scrollIntoView({ block: 'center', behavior: 'smooth' });
+        await say(line);
+      }
+      rows.forEach((r) => r.classList.remove('now'));
+      playing = false;
+    };
+    ui.show([
+      h('h2', { class: 'note-title' }, story.title),
+      h('p', { class: 'hint' }, hasVoice() ? 'Listen once without looking anything up. Then tap a line to hear it again and see the English.' : 'Read it once without help. Then tap a line to see the English.'),
+      hasVoice() ? h('button', { type: 'button', class: 'btn quiet play-all', onclick: playAll }, icon('sound'), 'Play the conversation') : null,
+      h('div', { class: 'story' }, rows),
+    ], button('Answer three questions', () => { playing = false; next(); }));
+  },
+
+  speak({ sentence }, { ui, next }) {
+    const answer = h('div', { class: 'reveal', hidden: true }, ar(sentence.ar, 'large'), h('span', { class: 'latin' }, sentence.tr), sounds(sentence));
+    ui.show([h('p', { class: 'ask' }, 'Say this out loud in Egyptian'), h('h2', { class: 'note-title big' }, sentence.en), answer,
+      h('p', { class: 'hint' }, 'Try before you look, even if you only have half of it.')],
+    button('Show me', () => {
+      answer.hidden = false;
+      say(sentence);
+      ui.foot.replaceChildren(h('p', { class: 'hint' }, 'Now copy it out loud, twice.'), button('Next', next));
+    }));
+  },
+
+  mission({ unit }, { ui, next }) {
+    ui.show([h('p', { class: 'ask' }, 'Your mission'), h('p', { class: 'note-body mission-text' }, rich(unit.mission)),
+      h('p', { class: 'hint' }, 'It stays on the Today page until you tick it off.')], button('Finish', next));
+  },
+};
+
+/** Multiple choice. */
+function choose(ui, prompt, options, answer, label, onPick, arabic = false) {
+  const buttons = options.map((option) => h('button', {
+    type: 'button',
+    class: 'option',
+    onclick: (e) => {
+      buttons.forEach((b, i) => { b.disabled = true; if (options[i] === answer) b.classList.add('good'); });
+      if (option !== answer) e.currentTarget.classList.add('bad');
+      onPick(option === answer);
+    },
+  }, label(option)));
+  ui.show([...prompt, h('div', { class: `options ${arabic ? 'arabic' : ''}` }, buttons)], null);
+}
+
+/** Finger-tracing pad with the letter ghosted behind it. */
+function tracer(ch) {
+  const size = 150;
+  const canvas = h('canvas', { width: size * 2, height: size * 2, 'aria-label': `Trace the letter ${ch} with your finger`, role: 'img' });
+  const ctx = canvas.getContext('2d');
+  let drawing = false;
+  const at = (e) => {
+    const box = canvas.getBoundingClientRect();
+    return [(e.clientX - box.left) * (canvas.width / box.width), (e.clientY - box.top) * (canvas.height / box.height)];
+  };
+  canvas.addEventListener('pointerdown', (e) => {
+    drawing = true;
+    canvas.setPointerCapture(e.pointerId);
+    Object.assign(ctx, { lineWidth: 16, lineCap: 'round', lineJoin: 'round', strokeStyle: getComputedStyle(canvas).color });
+    ctx.beginPath();
+    ctx.moveTo(...at(e));
+    ctx.lineTo(...at(e));
+    ctx.stroke();
+  });
+  canvas.addEventListener('pointermove', (e) => { if (drawing) { ctx.lineTo(...at(e)); ctx.stroke(); } });
+  for (const end of ['pointerup', 'pointercancel']) canvas.addEventListener(end, () => { drawing = false; });
+  return h('div', { class: 'tracer' }, ar(ch, 'ghost', true), canvas,
+    h('button', { type: 'button', class: 'link', onclick: () => ctx.clearRect(0, 0, canvas.width, canvas.height) }, 'Trace it, or clear'));
+}
+
+/** Daily review: recall, reveal, grade yourself. */
+export function review(root, { keys, lookup, grade, preview, GRADES, onExit, onDone }) {
+  const ui = frame(root, onExit);
+  const tick = stopwatch('study');
+  const queue = keys.map((key) => ({ key, repeat: false }));
+  let index = 0;
+
+  const render = () => {
+    if (index >= queue.length) { onDone(keys.length); return; }
+    ui.progress(index / queue.length);
+    const { key, repeat } = queue[index];
+    const word = lookup(key);
+    const recall = key.endsWith('|p');
+    const card = state.cards[key];
+    const spoken = word.say || word;
+    const answer = h('div', { class: 'reveal', hidden: true },
+      recall ? ar(word.ar, 'huge') : null, word.tr ? h('span', { class: 'latin' }, word.tr) : null,
+      recall ? null : h('p', { class: 'meaning' }, word.en), sounds(spoken));
+    const days = preview(card);
+    const settle = (g) => {
+      const again = g === GRADES[0];
+      if (!repeat) { state.cards[key] = grade(card, g.rating); save(); }
+      if (again) queue.push({ key, repeat: true });
+      tick(repeat ? 0 : 1);
+      index += 1;
+      render();
+    };
+    ui.show([
+      h('p', { class: 'ask' }, recall ? 'Say it in Egyptian' : 'What does this mean?'),
+      h('div', { class: 'face' }, recall ? h('p', { class: 'meaning big' }, word.en) : ar(word.ar, 'huge'), answer),
+    ], button('Show answer', () => {
+      answer.hidden = false;
+      say(spoken);
+      ui.foot.replaceChildren(h('div', { class: 'grades' }, GRADES.map((g, i) => h('button', { type: 'button', class: `grade g${i}`, onclick: () => settle(g) },
+        g.name, h('small', {}, repeat ? (i ? 'done' : 'again') : i ? `${days[i]} day${days[i] === 1 ? '' : 's'}` : 'today')))));
+    }));
+  };
+  render();
+}
+
+/** One minute of fast choices using words already met. */
+export function speed(root, { words, onExit, onDone, seconds = 60 }) {
+  let timer;
+  const stop = () => clearInterval(timer);
+  const ui = frame(root, () => { stop(); onExit(); });
+  const tick = stopwatch('fluency');
+  let score = 0;
+  let bag = [];
+
+  const ask = () => {
+    if (!bag.length) bag = shuffle(words);
+    const word = bag.pop();
+    const options = shuffle([word, ...distractors(word, words, 1)]);
+    ui.show([
+      h('div', { class: 'face' }, ar(word.ar, 'huge')),
+      h('div', { class: 'options fast' }, options.map((o) => h('button', {
+        type: 'button',
+        class: 'option',
+        onclick: (e) => {
+          if (o === word) { score += 1; ui.status.textContent = score; ask(); } else { e.currentTarget.classList.add('bad'); e.currentTarget.disabled = true; }
+        },
+      }, o.en))),
+    ]);
+  };
+
+  ui.show([h('h2', { class: 'note-title' }, 'One minute, easy words'), h('p', { class: 'note-body' }, 'You already know these. The goal is to stop translating and just see the meaning. Your best so far is ', h('b', {}, String(state.best)), '.')],
+    button('Start', () => {
+      const end = Date.now() + seconds * 1000;
+      ui.status.textContent = '0';
+      ask();
+      timer = setInterval(() => {
+        if (!root.querySelector('.player')) { stop(); return; }
+        const left = Math.max(0, end - Date.now());
+        ui.progress(1 - left / (seconds * 1000));
+        if (left === 0) {
+          stop();
+          tick();
+          const record = score > state.best;
+          if (record) { state.best = score; save(); }
+          onDone({ score, record });
+        }
+      }, 200);
+    }));
+}
