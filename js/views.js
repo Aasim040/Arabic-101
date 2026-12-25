@@ -3,7 +3,9 @@ import { ar, latin, rich, plate, button, soundButton, sounds } from './ui.js';
 import { cat, chime, confetti, countUp } from './effects.js';
 import { hasVoice, hasDeviceVoice, say } from './speech.js';
 import { state, save, saveFailed, backup, restore, reset, week } from './store.js';
-import { dueKeys, isSolid, newCards } from './srs.js';
+import { dueKeys, isSolid } from './srs.js';
+import { remember } from './learn.js';
+import { fold } from './arabic.js';
 import { lessons, units, course, unitById, wordById, letterById, UNIT_STEPS, LETTER_STEPS, STRANDS, stepId } from './content/index.js';
 import { levels, resources, method } from './content/guide.js';
 
@@ -61,7 +63,7 @@ export function today() {
 
   return page('Today', [
     header(),
-    h('h1', { class: 'day' }, new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })),
+    h('h1', { class: 'day' }, new Date().toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })),
     saveFailed ? h('p', { class: 'warn' }, 'This browser isn’t letting the app save. Leave private browsing, or your progress will be lost.') : null,
     h('ul', { class: 'plan' }, list),
     mission ? h('section', { class: 'card mission' }, h('h2', {}, 'Mission: ', mission.title), h('p', {}, rich(mission.mission)),
@@ -85,7 +87,7 @@ function weekCard() {
   const mins = (s) => (s && s < 60 ? 'under 1 min' : `${Math.round(s / 60)} min`);
   return h('section', { class: 'card' },
     h('h2', {}, 'Your week'),
-    h('div', { class: 'days' }, days.map((d) => h('div', { class: d.log ? 'on' : '' }, h('i', { role: 'img', 'aria-label': d.log ? 'practised' : 'no practice' }), h('small', {}, d.date.toLocaleDateString('en-GB', { weekday: 'narrow' }))))),
+    h('div', { class: 'days' }, days.map((d) => h('div', { class: d.log ? 'on' : '' }, h('i', { role: 'img', 'aria-label': d.log ? 'practiced' : 'no practice' }), h('small', {}, d.date.toLocaleDateString('en-US', { weekday: 'narrow' }))))),
     sum ? h('div', { class: 'strands' }, Object.entries(STRANDS).map(([k, s]) => h('div', { class: 'strand' }, h('span', {}, s.name), h('div', { class: 'track' }, h('i', { style: `width:${(totals[k] / top) * 100}%` })), h('small', {}, mins(totals[k]))))) : null,
     h('p', { class: 'hint' }, sum >= 600 ? `Aim for four roughly equal bars. ${advice[low]}` : 'Aim for four roughly equal kinds of practice: study, understanding, speaking and speed.'));
 }
@@ -143,25 +145,36 @@ export function learnedWords() {
   return [...ids].filter((id) => !letterById.has(id)).map((id) => lookup(`${id}|r`)).filter(Boolean);
 }
 
+/** How well a word is known, from its two review cards. */
+function strength(w) {
+  const cards = ['r', 'p'].map((side) => state.cards[`${w.id}|${side}`]).filter(Boolean);
+  if (!cards.some((c) => c.reps)) return 'new';
+  return cards.every(isSolid) ? 'solid' : 'learning';
+}
+const STRENGTHS = { new: 'New', learning: 'Learning', solid: 'Solid' };
+
 export function words() {
-  const learned = learnedWords();
-  const solid = learned.filter((w) => state.cards[`${w.id}|r`] && isSolid(state.cards[`${w.id}|r`])).length;
-  const custom = Object.values(state.custom);
+  const learned = learnedWords().map((w) => ({ ...w, strength: strength(w) }));
+  const refresh = () => window.dispatchEvent(new Event('hashchange'));
+
   const field = (name, label, attrs = {}) => h('label', {}, label, h('input', { name, autocomplete: 'off', ...attrs }));
-  const form = h('form', { class: 'card add', onsubmit: (e) => {
+  const form = h('form', { class: 'add', onsubmit: (e) => {
     e.preventDefault();
     const data = Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, v.trim()]));
     if (!data.ar || !data.en) return;
     const id = `my-${Date.now().toString(36)}`;
     state.custom[id] = { id, ...data };
-    Object.assign(state.cards, newCards(id));
-    save();
-    window.dispatchEvent(new Event('hashchange'));
+    remember([id]);
+    refresh();
   } },
-  h('h2', {}, 'Add a word you met'),
   h('p', { class: 'hint' }, 'From a song, a friend or a film. It joins your daily review tomorrow.'),
   field('ar', 'Arabic', { dir: 'rtl', lang: 'ar', required: true, class: 'ar-input' }), field('en', 'Meaning', { required: true }), field('tr', 'How it sounds (optional)', { autocapitalize: 'none' }),
   h('button', { class: 'btn primary' }, 'Add word'));
+  const adder = h('details', { class: 'card' }, h('summary', {}, 'Add a word of your own'), form);
+
+  if (!learned.length) {
+    return page('Words', [h('h1', {}, 'Words'), h('div', { class: 'empty' }, cat(), h('p', {}, 'Every word you meet in a lesson is kept here, ready to study again.'), button('Learn your first words', () => { const next = nextStep(); go(next ? `#/do/${next.id}` : '#/path'); })), adder]);
+  }
 
   const remove = (w) => h('button', { type: 'button', class: 'icon-btn', 'aria-label': `Remove ${w.en}`, onclick: () => {
     if (!window.confirm(`Remove “${w.en}” and its review history?`)) return;
@@ -169,15 +182,44 @@ export function words() {
     delete state.cards[`${w.id}|r`];
     delete state.cards[`${w.id}|p`];
     save();
-    window.dispatchEvent(new Event('hashchange'));
+    refresh();
   } }, icon('close'));
 
+  const groups = [
+    { title: 'My words', list: learned.filter((w) => state.custom[w.id]) },
+    ...[...units].reverse().map((u) => ({ unit: u, title: `${u.number}. ${u.title}`, list: learned.filter((w) => w.unit === u.id) })),
+  ].filter((g) => g.list.length);
+
+  const shelves = h('div', { class: 'shelves', 'aria-live': 'polite' });
+  let query = '';
+  let filter = 'all';
+  const draw = () => {
+    const wanted = query.toLowerCase();
+    const plain = fold(query);
+    const match = (w) => (filter === 'all' || w.strength === filter)
+      && (!query || w.en.toLowerCase().includes(wanted) || (w.tr || '').toLowerCase().includes(wanted) || (plain && fold(w.ar).includes(plain)));
+    const shown = groups.map((g) => ({ ...g, list: g.list.filter(match) })).filter((g) => g.list.length);
+    shelves.replaceChildren(...(shown.length ? shown.map((g) => h('section', {},
+      h('div', { class: 'shelf-head' }, h('h2', {}, g.title), g.unit && !query && filter === 'all' ? h('a', { class: 'link', href: `#/practice/${g.unit.id}` }, 'Practice') : null),
+      h('ul', { class: 'words' }, g.list.map((w) => wordRow(w, h('span', { class: 'row-end' }, h('i', { class: `level ${w.strength}`, role: 'img', 'aria-label': STRENGTHS[w.strength], title: STRENGTHS[w.strength] }), state.custom[w.id] ? remove(w) : null))))))
+      : [h('p', { class: 'hint' }, 'No words match.')]));
+  };
+  const count = (key) => learned.filter((w) => key === 'all' || w.strength === key).length;
+  const chips = Object.entries({ all: 'All', ...STRENGTHS }).map(([key, name]) => h('button', {
+    type: 'button',
+    class: 'chip',
+    'aria-pressed': String(key === filter),
+    onclick: (e) => { filter = key; chips.forEach((c) => c.setAttribute('aria-pressed', String(c === e.currentTarget))); draw(); },
+  }, key === 'all' ? null : h('i', { class: `level ${key}` }), `${name} ${count(key)}`));
+  draw();
+
   return page('Words', [
-    h('h1', {}, 'Words'),
-    h('p', { class: 'lead' }, learned.length ? `${learned.length} met, ${solid} solid. A word is solid once you’re likely to remember it for three weeks.` : 'Words you learn will collect here.'),
-    form,
-    custom.length ? h('section', {}, h('h2', {}, 'My words'), h('ul', { class: 'words' }, custom.map((w) => wordRow(w, remove(w))))) : null,
-    learned.length > custom.length ? h('section', {}, h('h2', {}, 'From the course'), h('ul', { class: 'words' }, learned.filter((w) => !state.custom[w.id]).map((w) => wordRow(w)))) : null,
+    h('div', { class: 'shelf-head' }, h('h1', {}, `${learned.length} ${learned.length === 1 ? 'word' : 'words'}`), h('a', { class: 'btn primary', href: '#/practice' }, 'Practice')),
+    h('input', { type: 'search', placeholder: 'Search in Arabic or English', 'aria-label': 'Search your words', oninput: (e) => { query = e.target.value.trim(); draw(); } }),
+    h('div', { class: 'chips' }, chips),
+    shelves,
+    adder,
+    h('p', { class: 'hint' }, 'A word turns solid once you’re likely to remember it for three weeks.'),
   ]);
 }
 

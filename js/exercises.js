@@ -35,6 +35,12 @@ export function build(sentence, others = []) {
   return { type: 'build', sentence, target, tiles: shuffle([...target, ...extra]) };
 }
 
+/** Extra practice on words already met: a mix of question types, up to `limit` words. */
+export function practiceQueue(words, pool, { sound = false, limit = 15 } = {}) {
+  const asks = sound ? ['read', 'recall', 'listen'] : ['read', 'recall'];
+  return shuffle(words).slice(0, limit).map((w, i) => choice(w, pool, asks[i % asks.length]));
+}
+
 function wordQueue(words, pool, sound) {
   const queue = [];
   // Meet words three at a time, and test each group before moving on.

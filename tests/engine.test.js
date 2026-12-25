@@ -4,9 +4,10 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { newCards, grade, preview, dueKeys, GRADES } from '../js/srs.js';
 import { parse } from '../js/store.js';
 import { units, lessons, UNIT_STEPS } from '../js/content/index.js';
-import { unitQueue, letterQueue, choice, build } from '../js/exercises.js';
-import { normalise, segments, speakable, letterForms, clipName } from '../js/arabic.js';
+import { unitQueue, letterQueue, practiceQueue, choice, build } from '../js/exercises.js';
+import { normalise, segments, speakable, letterForms, clipName, fold } from '../js/arabic.js';
 import { clips } from '../js/content/clips.js';
+import { wav } from '../js/effects.js';
 import { rankVoice } from '../js/speech.js';
 
 const DAY = 86400000;
@@ -89,6 +90,7 @@ test('sentence tiles can always rebuild the sentence', () => {
 
 test('Arabic helpers', () => {
   assert.equal(normalise('إِزَّيَّك؟'), 'إزيك');
+  assert.equal(fold('أَهْلًا'), fold('اهلا'));
   assert.deepEqual(segments('a {ب} c'), [{ text: 'a ' }, { ar: 'ب' }, { text: ' c' }]);
   assert.equal(speakable('قَهْوَة', 'ʾahwa'), 'أَهْوَة');
   assert.equal(speakable('القَاهْرَة', 'il-qahira'), 'القَاهْرَة');
@@ -103,6 +105,22 @@ test('each phrase gets its own clip name, and listed clips match the files', () 
   for (const name of clips) assert.ok(names.has(name), `${name} isn't used by any lesson`);
   const files = existsSync('audio') ? readdirSync('audio').filter((f) => f.endsWith('.mp3')).map((f) => f.slice(0, -4)) : [];
   assert.deepEqual(files.sort(), [...clips].sort());
+});
+
+test('sound effects are valid, audible WAV files', () => {
+  const buffer = wav([{ hz: 440, at: 0, length: 0.1, loud: 0.4 }]);
+  const view = new DataView(buffer);
+  assert.equal(Buffer.from(buffer).toString('latin1', 0, 4), 'RIFF');
+  assert.equal(view.getUint32(40, true), buffer.byteLength - 44);
+  const loudest = Math.max(...new Int16Array(buffer, 44).map(Math.abs));
+  assert.ok(loudest > 3000 && loudest < 32767);
+});
+
+test('practice asks about words you have met, each once', () => {
+  const met = units[1].words.slice(0, 3);
+  const queue = practiceQueue(met, [...met, ...units[0].words], { sound: true });
+  assert.deepEqual(new Set(queue.map((q) => q.word.id)), new Set(met.map((w) => w.id)));
+  assert.ok(queue.every((q) => q.options.length === 4));
 });
 
 test('the most natural device voice wins', () => {

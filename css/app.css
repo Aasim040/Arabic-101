@@ -147,6 +147,19 @@ summary { font-weight: 600; min-height: 28px; cursor: pointer; }
 .w-ar .ar { line-height: 1.6; }
 .w-ar .latin { font-size: .85rem; }
 
+.add { display: grid; gap: .8rem; }
+.empty { display: grid; justify-items: center; text-align: center; gap: 1rem; padding: 1.5rem 1rem; }
+.empty .cat { width: 110px; }
+.shelves { display: grid; gap: 1.4rem; }
+.shelf-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.shelf-head .link { display: inline-flex; align-items: center; font-weight: 600; font-size: .95rem; text-decoration: none; }
+.chips { display: flex; gap: .5rem; overflow-x: auto; margin: 0 -1rem; padding: 2px 1rem; scrollbar-width: none; }
+.chip { display: inline-flex; align-items: center; gap: .4rem; flex: none; min-height: 44px; padding: 0 .9rem; border: 1px solid var(--rule); border-radius: 22px; background: var(--surface); font-size: .9rem; }
+.chip[aria-pressed=true] { background: var(--tint); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.level { display: inline-block; width: .8rem; height: .8rem; border-radius: 50%; border: 2px solid var(--accent); flex: none; }
+.level.learning { background: linear-gradient(to top, var(--accent) 50%, transparent 50%); }
+.level.solid { background: var(--go); border-color: var(--go); }
+.row-end { display: inline-flex; align-items: center; }
 .add label { display: grid; gap: .25rem; font-size: .9rem; color: var(--soft); }
 input:not([type=checkbox], [type=file]), textarea { width: 100%; min-height: 48px; border: 1px solid var(--soft); border-radius: 10px; background: var(--surface); padding: .6rem .8rem; color: var(--ink); font-size: 1rem; }
 .ar-input { font-family: 'Naskh', serif; font-size: 1.4rem !important; }

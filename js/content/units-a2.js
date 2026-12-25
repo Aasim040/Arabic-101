@@ -9,7 +9,7 @@ export default [
       ['shuft', 'شُفْت', 'shuft', 'I saw', 'ش و ف'],
       ['amalt', 'عَمَلْت', 'ʿamalt', 'I did, I made', 'ع م ل'],
       ['katabt', 'كَتَبْت', 'katabt', 'I wrote', 'ك ت ب'],
-      ['safirt', 'سَافِرْت', 'safirt', 'I travelled', 'س ف ر'],
+      ['safirt', 'سَافِرْت', 'safirt', 'I traveled', 'س ف ر'],
       ['ishtareet', 'اِشْتَرِيت', 'ishtareet', 'I bought', 'ش ر ي'],
       ['rigiit', 'رِجِعْت', 'rigiʿt', 'I came back', 'ر ج ع'],
       ['kaan', 'كَان', 'kaan', 'he was, it was', 'ك و ن'],
@@ -64,7 +64,7 @@ export default [
     ],
     notes: [
       { title: 'More and most', body: 'Pour the root into the pattern {أَفْعَل}: {كِبِير} kibiir gives {أَكْبَر} akbar bigger, {رِخِيص} gives {أَرْخَص} arkhaṣ cheaper, {صُغَيَّر} gives {أَصْغَر} aṣghar smaller. “Than” is {مِن} min. Put the same form before a noun for “the most”: {أَكْبَر بِيت} akbar beet, “the biggest house”.' },
-      { title: 'Colours change shape', body: 'The feminine follows its own pattern: {أَحْمَر} aḥmar and {حَمْرَا} ḥamra, {أَزْرَق} azraʾ and {زَرْقَا} zarʾa, {أَبْيَض} abyaḍ and {بِيضَا} beeḍa, {إِسْوِد} iswid and {سُودَا} sooda.' },
+      { title: 'Colors change shape', body: 'The feminine follows its own pattern: {أَحْمَر} aḥmar and {حَمْرَا} ḥamra, {أَزْرَق} azraʾ and {زَرْقَا} zarʾa, {أَبْيَض} abyaḍ and {بِيضَا} beeḍa, {إِسْوِد} iswid and {سُودَا} sooda.' },
     ],
     sentences: [
       ['How much is this shirt?', 'بِكَام القَمِيص دَه', 'bi-kaam il-ʾamiiṣ da?'],

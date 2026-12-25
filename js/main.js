@@ -1,7 +1,7 @@
 import { state, save } from './store.js';
-import { newCards, grade, preview, GRADES } from './srs.js';
+import { grade, preview, GRADES } from './srs.js';
 import { hasVoice, hush, prepare } from './speech.js';
-import { unitQueue, letterQueue } from './exercises.js';
+import { unitQueue, letterQueue, practiceQueue } from './exercises.js';
 import { lessons, units, stepById } from './content/index.js';
 import { play, review, speed } from './player.js';
 import * as views from './views.js';
@@ -9,13 +9,6 @@ import { button } from './ui.js';
 
 const root = document.getElementById('app');
 const go = (hash) => { location.hash = hash; };
-
-/** Add review cards for things just learned, without resetting ones already there. */
-function remember(ids, both) {
-  for (const id of ids) {
-    for (const [key, card] of Object.entries(newCards(id, new Date(), both))) state.cards[key] ||= card;
-  }
-}
 
 function wordsSoFar(unit) {
   const met = views.learnedWords();
@@ -56,8 +49,6 @@ function runStep(id) {
     onDone: ({ missed }) => {
       const learned = queue.filter((i) => i.type === 'word').map((i) => i.word.id);
       const letters = queue.filter((i) => i.type === 'letter').map((i) => i.letter.id);
-      remember(learned, true);
-      remember(letters, false);
       const count = learned.length || letters.length;
       const what = learned.length ? 'words' : 'letters';
       finish(entry, [
@@ -86,6 +77,20 @@ function route() {
           const next = views.nextStep();
           views.finished(root, { score: count, title: ` ${count === 1 ? 'card' : 'cards'} reviewed`, lines: ['Each one is now booked for the day you’re likely to need it.'], action: next ? button(`Next: ${next.step.name}`, () => go(`#/do/${next.id}`)) : null });
         },
+      });
+      return;
+    }
+    case 'practice': {
+      const met = views.learnedWords();
+      const words = arg ? met.filter((w) => w.unit === arg) : met;
+      if (!words.length) { go('#/words'); return; }
+      const queue = practiceQueue(words, [...met, ...units[0].words], { sound: hasVoice() });
+      prepare(words);
+      play(root, {
+        queue,
+        strand: 'study',
+        onExit: () => go('#/words'),
+        onDone: () => views.finished(root, { score: queue.length, title: ` ${queue.length === 1 ? 'word' : 'words'} practiced`, lines: ['This is extra practice, so it doesn’t change your daily review.'], action: button('Practice more', route) }),
       });
       return;
     }

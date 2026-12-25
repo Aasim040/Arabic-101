@@ -14,6 +14,9 @@ export function speakable(ar, tr = '') {
   return tr && !/q/i.test(tr) ? ar.replace(/ق/g, 'أ') : ar;
 }
 
+/** Looser still, for searching: people often type ا for أ, or ه for ة. */
+export const fold = (text) => normalise(text).replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+
 /** A short, stable file name for a phrase's recording (FNV-1a). */
 export function clipName(ar) {
   let hash = 0x811c9dc5;
