@@ -4,54 +4,56 @@ import { state } from './store.js';
 
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/* ---------- Sounds, made on the spot so there is nothing to download ---------- */
-let audio = null;
+/* ---------- Sounds ----------
+   Worked out here and played as ordinary audio. Web Audio is the usual tool for this, but iPhones
+   switch it off as soon as the speaking voice is used, and it doesn't reliably come back. */
+const RATE = 22050;
 
-function context() {
-  const Context = window.AudioContext || window.webkitAudioContext;
-  if (!Context) return null;
-  if (!audio) {
-    audio = new Context();
-    // Lets effects play on an iPhone whose ring switch is off, as the spoken words already do.
-    if (navigator.audioSession) navigator.audioSession.type = 'playback';
-  }
-  if (audio.state !== 'running') audio.resume().catch(() => {});
-  return audio;
-}
-
-function note(ctx, { hz, at = 0, length = 0.4, loud = 0.2, type = 'sine' }) {
-  const start = ctx.currentTime + at;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = type;
-  osc.frequency.value = hz;
-  gain.gain.setValueAtTime(0.0001, start);
-  gain.gain.exponentialRampToValueAtTime(loud, start + 0.012);
-  gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
-  osc.connect(gain).connect(ctx.destination);
-  osc.start(start);
-  osc.stop(start + length + 0.05);
-}
-
-/** A bell: a clear tone with a quieter one an octave and a bit above it. */
-const bell = (ctx, hz, at, length = 0.5) => {
-  note(ctx, { hz, at, length, loud: 0.2 });
-  note(ctx, { hz: hz * 2.76, at, length: length * 0.4, loud: 0.04 });
-};
+/** One tone: pitch, start and length in seconds, loudness from 0 to 1. */
+const tone = (hz, at, length, loud, soft = false) => ({ hz, at, length, loud, soft });
+const bell = (hz, at, length = 0.5) => [tone(hz, at, length, 0.4), tone(hz * 2.76, at, length * 0.4, 0.08)];
 
 const TUNES = {
   // The ding climbs a little with each right answer in a row.
-  right: (ctx, streak) => { const up = 2 ** (Math.min(streak - 1, 7) / 12); bell(ctx, 784 * up, 0, 0.25); bell(ctx, 1175 * up, 0.09, 0.5); },
-  wrong: (ctx) => { note(ctx, { hz: 233, length: 0.2, loud: 0.14, type: 'triangle' }); note(ctx, { hz: 185, at: 0.13, length: 0.3, loud: 0.14, type: 'triangle' }); },
-  tap: (ctx) => note(ctx, { hz: 520, length: 0.06, loud: 0.06, type: 'triangle' }),
-  finish: (ctx) => [523, 659, 784, 1047].forEach((hz, i) => bell(ctx, hz, i * 0.12, i === 3 ? 0.9 : 0.3)),
+  right: (step) => { const up = 2 ** (step / 12); return [...bell(784 * up, 0, 0.25), ...bell(1175 * up, 0.09, 0.5)]; },
+  wrong: () => [tone(233, 0, 0.2, 0.35, true), tone(185, 0.13, 0.3, 0.35, true)],
+  tap: () => [tone(520, 0, 0.06, 0.15, true)],
+  finish: () => [523, 659, 784, 1047].flatMap((hz, i) => bell(hz, i * 0.12, i === 3 ? 0.9 : 0.3)),
 };
+
+/** Mix tones into the bytes of a mono 16-bit WAV file. */
+export function wav(tones) {
+  const count = Math.ceil(Math.max(...tones.map((t) => t.at + t.length)) * RATE);
+  const mix = new Float32Array(count);
+  for (const { hz, at, length, loud, soft } of tones) {
+    const first = Math.floor(at * RATE);
+    for (let i = 0; i < length * RATE && first + i < count; i++) {
+      const t = i / RATE;
+      const wave = Math.sin(2 * Math.PI * hz * t) + (soft ? Math.sin(6 * Math.PI * hz * t) / 9 : 0);
+      mix[first + i] += wave * loud * Math.min(1, t / 0.008) * Math.exp((-5 * t) / length);
+    }
+  }
+  const view = new DataView(new ArrayBuffer(44 + count * 2));
+  const text = (at, value) => [...value].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
+  text(0, 'RIFF'); view.setUint32(4, 36 + count * 2, true); text(8, 'WAVEfmt ');
+  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, RATE, true); view.setUint32(28, RATE * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+  text(36, 'data'); view.setUint32(40, count * 2, true);
+  mix.forEach((v, i) => view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, v)) * 32767, true));
+  return view.buffer;
+}
+
+const players = new Map();
 
 export function chime(name, streak = 1) {
   if (!state.settings.effects) return;
   try {
-    const ctx = context();
-    if (ctx) TUNES[name](ctx, streak);
+    const step = name === 'right' ? Math.min(streak - 1, 7) : 0;
+    const key = `${name}${step}`;
+    if (!players.has(key)) players.set(key, new Audio(URL.createObjectURL(new Blob([wav(TUNES[name](step))], { type: 'audio/wav' }))));
+    const player = players.get(key);
+    player.currentTime = 0;
+    player.play().catch(() => {});
   } catch { /* no sound is fine */ }
 }
 

@@ -5,6 +5,7 @@ import { NON_JOINERS } from './content/letters.js';
 import { say, hush, hasVoice } from './speech.js';
 import { cat, chime, confetti } from './effects.js';
 import { shuffle, distractors } from './exercises.js';
+import { remember } from './learn.js';
 import { state, save, logTime } from './store.js';
 
 const MAX_SECONDS_PER_ITEM = 90; // don't count time when the phone was put down
@@ -106,6 +107,7 @@ const wordFace = (w) => [ar(w.ar, 'huge'), latin(w.tr)];
 
 const VIEWS = {
   word({ word }, { ui, next }) {
+    remember([word.id]);
     ui.show([
       h('p', { class: 'ask' }, 'New word'),
       h('div', { class: 'face' }, wordFace(word), h('p', { class: 'meaning' }, word.en), sounds(word)),
@@ -120,6 +122,7 @@ const VIEWS = {
   },
 
   letter({ letter }, { ui, next }) {
+    remember([letter.id], false);
     const joins = !NON_JOINERS.has(letter.ch);
     ui.show([
       h('div', { class: 'letter-head' },

@@ -3,9 +3,9 @@ export const levels = [
   { code: 'A0', name: 'The script', where: 'here', can: 'Read any voweled word aloud, slowly.', next: 'Eight short alphabet lessons. Skip them if you can already read.' },
   { code: 'A1', name: 'First conversations', where: 'here', can: 'Introduce yourself, order food, ask where things are, and follow slow, clear speech about familiar things.', next: 'Units 1 to 10, a daily review, and one small mission a day.' },
   { code: 'A2', name: 'Everyday life', where: 'here', can: 'Handle routine exchanges, talk about yesterday and tomorrow, shop, and tell a short story.', next: 'Units 11 to 20. Start switching the vowel marks off, and book your first conversations with a tutor or exchange partner.' },
-  { code: 'B1', name: 'Getting by on your own', where: 'beyond', can: 'Cope with most situations while travelling, follow the main points of familiar talk, and explain opinions and plans.', next: 'Two or three conversations a week. Watch series with Arabic subtitles. Collect ten new words a week under My words, so the daily review keeps working for you.' },
+  { code: 'B1', name: 'Getting by on your own', where: 'beyond', can: 'Cope with most situations while traveling, follow the main points of familiar talk, and explain opinions and plans.', next: 'Two or three conversations a week. Watch series with Arabic subtitles. Collect ten new words a week under My words, so the daily review keeps working for you.' },
   { code: 'B2', name: 'Comfortable', where: 'beyond', can: 'Talk with Egyptians without strain on either side, and follow most films and TV.', next: 'Stop using English subtitles. Join in where Egyptians already are: comments, calls, clubs, a trip.' },
-  { code: 'C1–C2', name: 'At home in it', where: 'beyond', can: 'Follow fast, implied and playful speech, and express yourself with precision and humour.', next: 'Live parts of your life in Arabic. At this stage most learners add Modern Standard Arabic for books and news.' },
+  { code: 'C1–C2', name: 'At home in it', where: 'beyond', can: 'Follow fast, implied and playful speech, and express yourself with precision and humor.', next: 'Live parts of your life in Arabic. At this stage most learners add Modern Standard Arabic for books and news.' },
 ];
 
 export const resources = [
