@@ -84,14 +84,14 @@ function route() {
         onExit: () => go('#/today'),
         onDone: (count) => {
           const next = views.nextStep();
-          views.finished(root, { title: `${count} ${count === 1 ? 'card' : 'cards'} reviewed`, lines: ['Each one is now booked for the day you’re likely to need it.'], action: next ? button(`Next: ${next.step.name}`, () => go(`#/do/${next.id}`)) : null });
+          views.finished(root, { score: count, title: ` ${count === 1 ? 'card' : 'cards'} reviewed`, lines: ['Each one is now booked for the day you’re likely to need it.'], action: next ? button(`Next: ${next.step.name}`, () => go(`#/do/${next.id}`)) : null });
         },
       });
       return;
     }
     case 'speed': {
       const words = views.learnedWords();
-      speed(root, { words: words.length >= 12 ? words : units[0].words, onExit: () => go('#/today'), onDone: ({ score, record }) => views.finished(root, { title: `${score} in a minute`, lines: [record ? 'That’s your best yet.' : `Your best is ${state.best}.`], action: null }) });
+      speed(root, { words: words.length >= 12 ? words : units[0].words, onExit: () => go('#/today'), onDone: ({ score, record }) => views.finished(root, { score, title: ' right in a minute', lines: [record ? 'That’s your best yet.' : `Your best is ${state.best}.`], action: null }) });
       return;
     }
     default: {

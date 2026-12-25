@@ -1,5 +1,6 @@
 import { h, icon } from './dom.js';
 import { ar, latin, rich, plate, button, soundButton, sounds } from './ui.js';
+import { cat, chime, confetti, countUp } from './effects.js';
 import { hasVoice, hasDeviceVoice, say } from './speech.js';
 import { state, save, saveFailed, backup, restore, reset, week } from './store.js';
 import { dueKeys, isSolid, newCards } from './srs.js';
@@ -31,7 +32,7 @@ const doneCount = (parent, kind) => stepsOf(kind).filter((s) => state.done[stepI
 export function welcome(root) {
   const start = (id, hash) => { state.start = id; save(); go(hash); };
   root.replaceChildren(h('main', { class: 'welcome' },
-    plate('Arabic 101', 'عَرَبِي ١٠١', 'hero'),
+    h('div', { class: 'greeting' }, plate('Arabic 101', 'عَرَبِي ١٠١', 'hero'), cat('happy')),
     h('h1', {}, 'Learn to speak Egyptian Arabic'),
     h('p', { class: 'lead' }, 'Short daily practice, from your first letter to real conversations. Where would you like to get on?'),
     h('div', { class: 'choices' },
@@ -71,7 +72,7 @@ export function today() {
 }
 
 function header() {
-  return h('header', { class: 'top' }, plate('Arabic 101', 'عَرَبِي ١٠١'), h('a', { class: 'icon-btn', href: '#/settings', 'aria-label': 'Settings' }, icon('gear')));
+  return h('header', { class: 'top' }, plate('Arabic 101', 'عَرَبِي ١٠١'), cat(), h('a', { class: 'icon-btn', href: '#/settings', 'aria-label': 'Settings' }, icon('gear')));
 }
 
 function weekCard() {
@@ -226,6 +227,7 @@ export function settings() {
     h('section', { class: 'card' },
       toggle('vowels', 'Vowel marks', 'Real Egyptian writing leaves them out. Try switching them off around unit 11.'),
       toggle('latin', 'Latin spelling', 'Shows how words sound. Hide it once you trust your reading.'),
+      toggle('effects', 'Sound effects', 'The ding for a right answer, and other small sounds.'),
       toggle('autoplay', 'Play sound automatically', 'When a new word or letter appears.')),
     h('section', { class: 'card' }, h('h2', {}, 'Sound'),
       hasDeviceVoice() ? [h('p', {}, 'Sound comes from your device’s Arabic voice. Phones usually have a Modern Standard voice and not a Cairo one, so when the voice and the Latin spelling disagree, trust the spelling.'), h('div', { class: 'example' }, ar(sample.ar, 'mid'), sounds(sample))]
@@ -245,8 +247,12 @@ export function settings() {
 }
 
 /* ---------- After an activity ---------- */
-export function finished(root, { title, lines, action }) {
-  root.replaceChildren(h('main', { class: 'finish' }, plate('Well done', 'بْرَافُو', 'hero'), h('h1', {}, title), lines.filter(Boolean).map((l) => h('p', { class: 'lead' }, l)), action, h('a', { class: 'btn quiet', href: '#/today' }, 'Back to Today')));
+export function finished(root, { title, score, lines, action }) {
+  const number = score == null ? null : h('span', {}, '0');
+  root.replaceChildren(h('main', { class: 'finish' }, h('div', { class: 'greeting' }, plate('Well done', 'بْرَافُو', 'hero'), cat('happy')), h('h1', {}, number, title), lines.filter(Boolean).map((l) => h('p', { class: 'lead' }, l)), action, h('a', { class: 'btn quiet', href: '#/today' }, 'Back to Today')));
+  if (number) countUp(number, score);
+  chime('finish');
+  confetti(root.querySelector('.cat'), 70);
 }
 
 export const TABS = [['Today', 'today', 'today'], ['Path', 'path', 'path'], ['Words', 'words', 'words'], ['Guide', 'guide', 'guide']];

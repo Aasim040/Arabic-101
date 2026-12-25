@@ -3,6 +3,7 @@ import { ar, latin, sounds, soundButton, rich, button } from './ui.js';
 import { letterForms, normalise } from './arabic.js';
 import { NON_JOINERS } from './content/letters.js';
 import { say, hush, hasVoice } from './speech.js';
+import { cat, chime, confetti } from './effects.js';
 import { shuffle, distractors } from './exercises.js';
 import { state, save, logTime } from './store.js';
 
@@ -11,19 +12,28 @@ const MAX_SECONDS_PER_ITEM = 90; // don't count time when the phone was put down
 /** The full-screen frame shared by lessons, review and the speed round. */
 function frame(root, onExit) {
   const bar = h('i');
+  const run = h('span', { class: 'run', 'aria-live': 'polite' });
   const stage = h('div', { class: 'stage' });
   const foot = h('div', { class: 'foot' });
   const exit = h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Leave', onclick: () => { hush(); onExit(); } }, icon('close'));
   const meter = h('div', { class: 'meter' }, bar);
   const status = h('span', { class: 'player-status' });
-  root.replaceChildren(h('div', { class: 'player' }, h('header', { class: 'player-top' }, exit, meter, status), stage, foot));
+  root.replaceChildren(h('div', { class: 'player' }, h('header', { class: 'player-top' }, exit, meter, run, status), stage, foot));
   return {
     status,
+    /** Show how many in a row, from three up. */
+    streak(n) {
+      run.textContent = n >= 3 ? `${n} in a row` : '';
+      if (n >= 3) { run.classList.remove('pop'); void run.offsetWidth; run.classList.add('pop'); }
+    },
     progress(fraction) { bar.style.width = `${Math.round(fraction * 100)}%`; },
     show(body, footer) {
       stage.replaceChildren(...[body].flat().filter(Boolean));
       foot.replaceChildren(...[footer].flat().filter(Boolean));
       stage.scrollTop = 0;
+      stage.classList.remove('enter');
+      void stage.offsetWidth; // restart the entrance
+      stage.classList.add('enter');
     },
     foot,
   };
@@ -47,6 +57,7 @@ export function play(root, { queue, strand, onExit, onDone }) {
   const tick = stopwatch(strand);
   let index = 0;
   let missed = 0;
+  let streak = 0;
 
   const next = () => {
     tick();
@@ -56,15 +67,28 @@ export function play(root, { queue, strand, onExit, onDone }) {
     else render();
   };
 
-  const verdict = (right, item, answer) => {
+  // `aloud` is the phrase to say once the ding has rung.
+  const verdict = (right, item, answer, aloud) => {
+    streak = right ? streak + 1 : 0;
+    ui.streak(streak);
+    chime(right ? 'right' : 'wrong', streak);
+    if (aloud) {
+      const at = index;
+      setTimeout(() => { if (at === index && ui.foot.isConnected) say(aloud); }, state.settings.effects ? 420 : 0);
+    }
     if (!right) {
       missed += 1;
       items.push(item.options ? { ...item, options: shuffle(item.options) } : item);
     }
     ui.foot.replaceChildren(h('div', { class: `verdict ${right ? 'good' : 'bad'}`, role: 'status' },
-      h('div', {}, h('strong', {}, right ? 'Correct' : 'Not quite. You’ll see this one again.'), answer || null),
+      cat(right ? 'happy' : 'sad'),
+      h('div', { class: 'verdict-text' }, h('strong', {}, right ? praise(streak) : 'Not quite. You’ll see this one again.'), answer || null),
       button('Continue', next)));
     ui.foot.querySelector('.btn').focus({ preventScroll: true });
+    // The panel takes room, so bring the right answer back into view.
+    const mark = root.querySelector('.option.good, .build-line');
+    mark?.scrollIntoView({ block: 'nearest' });
+    if (right) confetti(mark, streak % 5 === 0 ? 50 : 18);
   };
 
   function render() {
@@ -74,6 +98,9 @@ export function play(root, { queue, strand, onExit, onDone }) {
   }
   render();
 }
+
+const PRAISE = ['Correct', 'Yes!', 'Nice one', 'Exactly', 'You’ve got it'];
+const praise = (streak) => (streak && streak % 5 === 0 ? `${streak} in a row!` : PRAISE[Math.floor(Math.random() * PRAISE.length)]);
 
 const wordFace = (w) => [ar(w.ar, 'huge'), latin(w.tr)];
 
@@ -118,8 +145,7 @@ const VIEWS = {
     choose(ui, [h('p', { class: 'ask' }, word.say ? 'Match the letter and its sound' : label), prompt], options, word,
       (o) => (toArabic ? ar(o.ar, 'big') : o.en),
       (right) => {
-        if (ask !== 'listen') say(spoken);
-        verdict(right, item, h('span', {}, ar(word.ar, 'inline'), ' ', h('span', { class: 'latin' }, word.tr), ' ', word.en));
+        verdict(right, item, h('span', {}, ar(word.ar, 'inline'), ' ', h('span', { class: 'latin' }, word.tr), ' ', word.en), ask === 'listen' ? null : spoken);
       }, toArabic);
     if (ask === 'listen') say(word);
   },
@@ -153,13 +179,12 @@ const VIEWS = {
       const right = normalise(picked.map((i) => tiles[i]).join(' ')) === normalise(target.join(' '));
       line.classList.add(right ? 'good' : 'bad');
       ui.foot.parentElement.querySelectorAll('.tile').forEach((t) => { t.disabled = true; });
-      say(sentence);
-      verdict(right, item, h('span', {}, ar(sentence.ar, 'inline'), ' ', h('span', { class: 'latin' }, sentence.tr)));
+      verdict(right, item, h('span', {}, ar(sentence.ar, 'inline'), ' ', h('span', { class: 'latin' }, sentence.tr)), sentence);
     });
     const draw = () => {
       line.replaceChildren(...picked.map((i, at) => tile(i, () => { picked.splice(at, 1); draw(); })));
       bank.replaceChildren(...tiles.map((_, i) => {
-        const t = tile(i, () => { picked.push(i); draw(); });
+        const t = tile(i, () => { chime('tap'); picked.push(i); draw(); });
         if (picked.includes(i)) { t.disabled = true; t.classList.add('used'); }
         return t;
       }));
@@ -313,7 +338,7 @@ export function speed(root, { words, onExit, onDone, seconds = 60 }) {
         type: 'button',
         class: 'option',
         onclick: (e) => {
-          if (o === word) { score += 1; ui.status.textContent = score; ask(); } else { e.currentTarget.classList.add('bad'); e.currentTarget.disabled = true; }
+          if (o === word) { score += 1; chime('right', 1 + (score % 8)); ui.status.textContent = score; ask(); } else { chime('wrong'); e.currentTarget.classList.add('bad'); e.currentTarget.disabled = true; }
         },
       }, o.en))),
     ]);
