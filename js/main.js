@@ -1,6 +1,6 @@
 import { state, save } from './store.js';
 import { newCards, grade, preview, GRADES } from './srs.js';
-import { hasVoice, hush } from './speech.js';
+import { hasVoice, hush, prepare } from './speech.js';
 import { unitQueue, letterQueue } from './exercises.js';
 import { lessons, units, stepById } from './content/index.js';
 import { play, review, speed } from './player.js';
@@ -48,6 +48,7 @@ function runStep(id) {
   const sound = hasVoice();
   const known = kind === 'letters' ? lessons.slice(0, lessons.indexOf(parent)).flatMap((l) => l.letters) : [];
   const queue = kind === 'letters' ? letterQueue(parent, step.key, known, { sound }) : unitQueue(parent, step.key, { sound });
+  prepare(queue.flatMap((i) => [i.word, i.sentence, i.letter?.ex, ...(i.story?.lines || [])]).filter((p) => p?.ar));
   play(root, {
     queue,
     strand: step.strand,

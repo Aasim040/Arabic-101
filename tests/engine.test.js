@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { newCards, grade, preview, dueKeys, GRADES } from '../js/srs.js';
 import { parse } from '../js/store.js';
 import { units, lessons, UNIT_STEPS } from '../js/content/index.js';
 import { unitQueue, letterQueue, choice, build } from '../js/exercises.js';
-import { normalise, segments, speakable, letterForms } from '../js/arabic.js';
+import { normalise, segments, speakable, letterForms, clipName } from '../js/arabic.js';
+import { clips } from '../js/content/clips.js';
+import { rankVoice } from '../js/speech.js';
 
 const DAY = 86400000;
 const now = new Date('2026-03-01T10:00:00');
@@ -92,6 +94,20 @@ test('Arabic helpers', () => {
   assert.equal(speakable('القَاهْرَة', 'il-qahira'), 'القَاهْرَة');
   assert.equal(letterForms('د', false).length, 2);
   assert.equal(choice(units[0].words[0], units[0].words, 'read').options.length, 4);
+});
+
+test('each phrase gets its own clip name, and listed clips match the files', () => {
+  const texts = new Set([...units.flatMap((u) => [...u.words, ...u.sentences, ...u.story.lines]), ...lessons.flatMap((l) => [...l.read, ...l.letters.map((x) => x.ex)])].map((p) => p.ar.normalize('NFC')));
+  const names = new Set([...texts].map(clipName));
+  assert.equal(names.size, texts.size);
+  for (const name of clips) assert.ok(names.has(name), `${name} isn't used by any lesson`);
+  const files = existsSync('audio') ? readdirSync('audio').filter((f) => f.endsWith('.mp3')).map((f) => f.slice(0, -4)) : [];
+  assert.deepEqual(files.sort(), [...clips].sort());
+});
+
+test('the most natural device voice wins', () => {
+  const voices = [{ lang: 'ar-SA', name: 'Eloquence Reed' }, { lang: 'ar-SA', name: 'Majed' }, { lang: 'ar-SA', name: 'Majed (Enhanced)' }, { lang: 'ar-EG', name: 'Salma' }];
+  assert.deepEqual([...voices].sort((a, b) => rankVoice(b) - rankVoice(a)).map((v) => v.name), ['Salma', 'Majed (Enhanced)', 'Majed', 'Eloquence Reed']);
 });
 
 test('the offline list matches the files on disk', () => {
