@@ -1,0 +1,102 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { newCards, grade, preview, dueKeys, GRADES } from '../js/srs.js';
+import { parse } from '../js/store.js';
+import { units, lessons, UNIT_STEPS } from '../js/content/index.js';
+import { unitQueue, letterQueue, choice, build } from '../js/exercises.js';
+import { normalise, segments, speakable, letterForms } from '../js/arabic.js';
+
+const DAY = 86400000;
+const now = new Date('2026-03-01T10:00:00');
+
+test('new cards come back tomorrow, recall a day after recognition', () => {
+  const cards = newCards('w', now);
+  assert.deepEqual(dueKeys(cards, now), []);
+  assert.deepEqual(dueKeys(cards, new Date(now.getTime() + DAY)), ['w|r']);
+  assert.deepEqual(dueKeys(cards, new Date(now.getTime() + 2 * DAY)), ['w|r', 'w|p']);
+});
+
+test('better grades mean longer gaps, and gaps grow with success', () => {
+  let card = newCards('w', now)['w|r'];
+  const gaps = preview(card, now);
+  assert.deepEqual([...gaps].sort((a, b) => a - b), gaps);
+  let at = now;
+  let last = 0;
+  for (let i = 0; i < 4; i++) {
+    card = grade(card, GRADES[2].rating, at);
+    const gap = new Date(card.due) - at;
+    assert.ok(gap > last);
+    last = gap;
+    at = new Date(card.due);
+  }
+  assert.ok(new Date(grade(card, GRADES[0].rating, at).due) - at < last);
+});
+
+test('cards survive being saved as JSON', () => {
+  const card = grade(newCards('w', now)['w|r'], GRADES[2].rating, now);
+  assert.deepEqual(JSON.parse(JSON.stringify(card)), card);
+});
+
+test('backups are checked before they replace anything', () => {
+  assert.equal(parse('{"version":1}').settings.vowels, true);
+  for (const bad of ['', 'null', '{}', '{"version":2}', '{"version":1,"cards":[]}', '{"version":1,"cards":{"a":{"due":"nope"}}}']) assert.throws(() => parse(bad), bad);
+});
+
+test('every step produces a playable queue', () => {
+  for (const sound of [true, false]) {
+    for (const u of units) {
+      for (const { key } of UNIT_STEPS.filter((s) => s.key !== 'speed')) {
+        const queue = unitQueue(u, key, { sound });
+        assert.ok(queue.length);
+        for (const item of queue.filter((q) => q.type === 'choice')) {
+          assert.equal(item.options.length, 4);
+          assert.ok(item.options.includes(item.word));
+          assert.equal(new Set(item.options.map((o) => o.en)).size, 4);
+        }
+        if (!sound) assert.ok(!queue.some((q) => q.ask === 'listen'));
+      }
+    }
+  }
+});
+
+test('the two word steps together cover every word', () => {
+  for (const u of units) {
+    const met = ['words1', 'words2'].flatMap((k) => unitQueue(u, k)).filter((q) => q.type === 'word').map((q) => q.word.id);
+    assert.deepEqual(new Set(met), new Set(u.words.map((w) => w.id)));
+  }
+});
+
+test('letter listening questions have one right answer', () => {
+  lessons.forEach((lesson, i) => {
+    const known = lessons.slice(0, i).flatMap((l) => l.letters);
+    for (const item of letterQueue(lesson, 'letters', known, { sound: true }).filter((q) => q.type === 'hear')) {
+      assert.ok(item.options.length >= 2, item.letter.name);
+      for (const o of item.options) if (o !== item.letter) assert.ok(!item.letter.ex.ar.includes(o.ch));
+    }
+  });
+});
+
+test('sentence tiles can always rebuild the sentence', () => {
+  for (const s of units.flatMap((u) => u.sentences)) {
+    const { target, tiles } = build(s, units[0].sentences);
+    for (const t of target) assert.ok(tiles.includes(t));
+    assert.equal(normalise(target.join(' ')), normalise(s.ar));
+  }
+});
+
+test('Arabic helpers', () => {
+  assert.equal(normalise('إِزَّيَّك؟'), 'إزيك');
+  assert.deepEqual(segments('a {ب} c'), [{ text: 'a ' }, { ar: 'ب' }, { text: ' c' }]);
+  assert.equal(speakable('قَهْوَة', 'ʾahwa'), 'أَهْوَة');
+  assert.equal(speakable('القَاهْرَة', 'il-qahira'), 'القَاهْرَة');
+  assert.equal(letterForms('د', false).length, 2);
+  assert.equal(choice(units[0].words[0], units[0].words, 'read').options.length, 4);
+});
+
+test('the offline list matches the files on disk', () => {
+  const listed = readFileSync('sw.js', 'utf8').match(/'[^']+\.(?:js|mjs|css|woff2|png)'/g).map((s) => s.slice(1, -1)).sort();
+  const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? walk(`${dir}/${f.name}`) : `${dir}/${f.name}`));
+  const actual = ['js', 'css', 'fonts', 'icons'].flatMap(walk).filter((f) => /\.(js|mjs|css|woff2|png)$/.test(f)).sort();
+  assert.deepEqual(listed, actual);
+});

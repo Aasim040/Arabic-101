@@ -1,0 +1,112 @@
+import { state, save } from './store.js';
+import { newCards, grade, preview, GRADES } from './srs.js';
+import { hasVoice, hush } from './speech.js';
+import { unitQueue, letterQueue } from './exercises.js';
+import { lessons, units, stepById } from './content/index.js';
+import { play, review, speed } from './player.js';
+import * as views from './views.js';
+import { button } from './ui.js';
+
+const root = document.getElementById('app');
+const go = (hash) => { location.hash = hash; };
+
+/** Add review cards for things just learned, without resetting ones already there. */
+function remember(ids, both) {
+  for (const id of ids) {
+    for (const [key, card] of Object.entries(newCards(id, new Date(), both))) state.cards[key] ||= card;
+  }
+}
+
+function wordsSoFar(unit) {
+  const met = views.learnedWords();
+  const ids = new Set(met.map((w) => w.id));
+  return [...met, ...unit.words.filter((w) => !ids.has(w.id))];
+}
+
+function finish(entry, lines) {
+  state.done[entry.id] = new Date().toISOString();
+  save();
+  const next = views.nextStep();
+  views.finished(root, {
+    title: `${entry.step.name}: done`,
+    lines,
+    action: next ? button(`Next: ${next.step.name}`, () => go(`#/do/${next.id}`)) : null,
+  });
+}
+
+function runStep(id) {
+  const entry = stepById.get(id);
+  if (!entry) { go('#/path'); return; }
+  const { parent, step, kind } = entry;
+  const onExit = () => go(`#/unit/${parent.id}`);
+
+  if (step.key === 'speed') {
+    speed(root, { words: wordsSoFar(parent), onExit, onDone: ({ score, record }) => finish(entry, [`${score} right in a minute.`, record ? 'That’s your best yet.' : null]) });
+    return;
+  }
+
+  const sound = hasVoice();
+  const known = kind === 'letters' ? lessons.slice(0, lessons.indexOf(parent)).flatMap((l) => l.letters) : [];
+  const queue = kind === 'letters' ? letterQueue(parent, step.key, known, { sound }) : unitQueue(parent, step.key, { sound });
+  play(root, {
+    queue,
+    strand: step.strand,
+    onExit,
+    onDone: ({ missed }) => {
+      const learned = queue.filter((i) => i.type === 'word').map((i) => i.word.id);
+      const letters = queue.filter((i) => i.type === 'letter').map((i) => i.letter.id);
+      remember(learned, true);
+      remember(letters, false);
+      const count = learned.length || letters.length;
+      const what = learned.length ? 'words' : 'letters';
+      finish(entry, [
+        count ? `${count} new ${what} will come back in tomorrow’s review.` : null,
+        missed ? 'The ones you missed came round again, and that’s what makes them stick.' : null,
+      ]);
+    },
+  });
+}
+
+function route() {
+  hush();
+  const [, name, ...rest] = location.hash.split('/');
+  const arg = decodeURIComponent(rest.join('/'));
+  window.scrollTo(0, 0);
+  if (!state.start || name === 'welcome') { views.welcome(root); return; }
+  switch (name) {
+    case 'do': runStep(arg); return;
+    case 'review': {
+      const keys = views.due().slice(0, views.SESSION);
+      if (!keys.length) { go('#/today'); return; }
+      review(root, {
+        keys, lookup: views.lookup, grade, preview, GRADES,
+        onExit: () => go('#/today'),
+        onDone: (count) => {
+          const next = views.nextStep();
+          views.finished(root, { title: `${count} ${count === 1 ? 'card' : 'cards'} reviewed`, lines: ['Each one is now booked for the day you’re likely to need it.'], action: next ? button(`Next: ${next.step.name}`, () => go(`#/do/${next.id}`)) : null });
+        },
+      });
+      return;
+    }
+    case 'speed': {
+      const words = views.learnedWords();
+      speed(root, { words: words.length >= 12 ? words : units[0].words, onExit: () => go('#/today'), onDone: ({ score, record }) => views.finished(root, { title: `${score} in a minute`, lines: [record ? 'That’s your best yet.' : `Your best is ${state.best}.`], action: null }) });
+      return;
+    }
+    default: {
+      const view = { today: views.today, path: views.path, unit: views.unit, words: views.words, guide: views.guide, settings: views.settings }[name] || views.today;
+      root.replaceChildren(...view(arg));
+    }
+  }
+}
+
+window.addEventListener('hashchange', route);
+route();
+
+// Voices can arrive after the first paint on iPhone. Redraw Today so its sound notice is right.
+window.speechSynthesis?.addEventListener?.('voiceschanged', () => { if (/^#\/today|^$/.test(location.hash) && state.start) route(); });
+
+// Ask the browser not to clear saved progress. It may say no, which is why there are backups.
+navigator.storage?.persist?.();
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js');
