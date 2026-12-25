@@ -15,7 +15,8 @@ A free web app for learning **Egyptian Arabic** (the Cairo dialect), from the al
 ## Good to know
 
 - Progress is saved only in your browser on that device. Use Settings to save a backup.
-- Sound uses the device's own Arabic voice. That is normally a Modern Standard voice, so Egyptian pronunciation is approximate. The Latin spelling shows the Cairo pronunciation.
+- Lesson audio is made with an AI voice, [VoiceTut-TTS](https://huggingface.co/mohammedaly22/VoiceTut-TTS) (Apache 2.0). Each clip was checked by a speech recognizer, not by a person. Your own words, and phrases without a clip, use the device's Arabic voice, which is normally Modern Standard.
+- The Latin spelling shows the Cairo pronunciation.
 - The Arabic hasn't been reviewed by a native speaker yet. Corrections are welcome.
 
 ## Working on it
@@ -30,6 +31,7 @@ npm test    # check the lesson content and the engine
 | Where | What |
 | --- | --- |
 | `js/content/` | All lessons, as plain data. Start here to fix or add Arabic. |
+| `audio/` | Recorded clips, listed in `js/content/clips.js`. If you change a phrase, its clip no longer matches and must be made again. |
 | `js/exercises.js` | Turns lessons into exercises |
 | `js/srs.js` | Review scheduling, using [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) |
 | `js/store.js` | Saved progress and backups |

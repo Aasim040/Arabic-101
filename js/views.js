@@ -262,6 +262,7 @@ export function settings() {
   const copy = async () => {
     try { await navigator.clipboard.writeText(backup()); tell('Copied. Paste it into Notes to keep it safe.'); } catch { box.value = backup(); box.select(); tell('Copy the text in the box and keep it somewhere safe.'); }
   };
+  const lessonSample = units[0].words[2];
   const sample = { ar: 'أَهْلًا، إِزَّيَّك؟', tr: 'ahlan, izzayyak?' };
   return page('Today', [
     h('a', { class: 'back', href: '#/today' }, icon('back'), 'Today'),
@@ -272,7 +273,9 @@ export function settings() {
       toggle('effects', 'Sound effects', 'The ding for a right answer, and other small sounds.'),
       toggle('autoplay', 'Play sound automatically', 'When a new word or letter appears.')),
     h('section', { class: 'card' }, h('h2', {}, 'Sound'),
-      hasDeviceVoice() ? [h('p', {}, 'Sound comes from your device’s Arabic voice. Phones usually have a Modern Standard voice and not a Cairo one, so when the voice and the Latin spelling disagree, trust the spelling.'), h('div', { class: 'example' }, ar(sample.ar, 'mid'), sounds(sample))]
+      h('p', {}, 'Lessons use AI-made Egyptian voices. Your own words, and any phrase without a clip yet, use your device’s Arabic voice.'),
+      h('div', { class: 'example' }, ar(lessonSample.ar, 'mid'), sounds(lessonSample)),
+      hasDeviceVoice() ? [h('p', {}, 'That voice is usually Modern Standard and not Cairo, so when it and the Latin spelling disagree, trust the spelling.')]
         : [h('p', {}, 'This device hasn’t listed an Arabic voice, but it may still have one. Turn your volume up and test it.'),
           h('div', { class: 'pair' }, button('Play a test', () => say(sample, { device: true })),
             button('I heard Arabic', () => { state.settings.heardVoice = true; save(); window.dispatchEvent(new Event('hashchange')); }, 'quiet')),

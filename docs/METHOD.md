@@ -46,6 +46,6 @@ One unit a week is a comfortable pace, which makes the 20 units about five month
 ## Limits
 
 - The Arabic was written with AI help and has not been checked by a native speaker.
-- Device voices speak Modern Standard Arabic. The app swaps ق for a glottal stop to get closer to Cairo, but ج will usually sound like "j" and not "g".
+- Lesson audio comes from an AI voice trained on Egyptian speech. A speech recognizer checked it, but no person has. Words without a clip use the device's voice, which speaks Modern Standard Arabic.
 - The app can't hear you, so speaking practice relies on your own ear.
 - Transliteration shows words as they are said in Cairo, with long vowels doubled and ʿ for ع, ʾ for a glottal stop, and dots under heavy letters.
