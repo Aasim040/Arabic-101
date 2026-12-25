@@ -271,6 +271,7 @@ export function settings() {
       toggle('vowels', 'Vowel marks', 'Real Egyptian writing leaves them out. Try switching them off around unit 11.'),
       toggle('latin', 'Latin spelling', 'Shows how words sound. Hide it once you trust your reading.'),
       toggle('effects', 'Sound effects', 'The ding for a right answer, and other small sounds.'),
+      toggle('speaking', 'Grade my speaking', 'Uses your device’s speech recognition. Apple or Google may process the recording. This app never stores it.'),
       toggle('autoplay', 'Play sound automatically', 'When a new word or letter appears.')),
     h('section', { class: 'card' }, h('h2', {}, 'Sound'),
       h('p', {}, 'Lessons use AI-made Egyptian voices. Your own words, and any phrase without a clip yet, use your device’s Arabic voice.'),

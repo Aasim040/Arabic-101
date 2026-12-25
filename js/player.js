@@ -5,6 +5,7 @@ import { NON_JOINERS } from './content/letters.js';
 import { say, hush, hasVoice } from './speech.js';
 import { cat, chime, confetti } from './effects.js';
 import { shuffle, distractors } from './exercises.js';
+import { canListen, listen, bestGrade, band } from './listen.js';
 import { remember } from './learn.js';
 import { state, save, logTime } from './store.js';
 
@@ -16,11 +17,12 @@ function frame(root, onExit) {
   const run = h('span', { class: 'run', 'aria-live': 'polite' });
   const stage = h('div', { class: 'stage' });
   const foot = h('div', { class: 'foot' });
-  const exit = h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Leave', onclick: () => { hush(); onExit(); } }, icon('close'));
+  const exit = h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Leave', onclick: () => { hush(); ui.leave?.(); onExit(); } }, icon('close'));
   const meter = h('div', { class: 'meter' }, bar);
   const status = h('span', { class: 'player-status' });
   root.replaceChildren(h('div', { class: 'player' }, h('header', { class: 'player-top' }, exit, meter, run, status), stage, foot));
-  return {
+  const ui = {
+    leave: null, // set by a step that has something to switch off
     status,
     /** Show how many in a row, from three up. */
     streak(n) {
@@ -38,6 +40,7 @@ function frame(root, onExit) {
     },
     foot,
   };
+  return ui;
 }
 
 function stopwatch(strand) {
@@ -99,6 +102,13 @@ export function play(root, { queue, strand, onExit, onDone }) {
   }
   render();
 }
+
+const MIC_TROUBLE = {
+  blocked: 'The microphone or speech recognition is turned off for this browser. On an iPhone, open Settings, find your browser under Apps, and turn on Microphone and Speech Recognition. Also check that Dictation is on under General, Keyboard.',
+  silent: 'I didn’t catch anything. Tap Speak, wait a moment, then say it.',
+  offline: 'Speech recognition needs a connection. You can still tap Show me and compare by ear.',
+  unsupported: 'This browser can’t listen for Arabic. Tap Show me and compare by ear.',
+};
 
 const PRAISE = ['Correct', 'Yes!', 'Nice one', 'Exactly', 'You’ve got it'];
 const praise = (streak) => (streak && streak % 5 === 0 ? `${streak} in a row!` : PRAISE[Math.floor(Math.random() * PRAISE.length)]);
@@ -227,14 +237,62 @@ const VIEWS = {
   },
 
   speak({ sentence }, { ui, next }) {
-    const answer = h('div', { class: 'reveal', hidden: true }, ar(sentence.ar, 'large'), h('span', { class: 'latin' }, sentence.tr), sounds(sentence));
-    ui.show([h('p', { class: 'ask' }, 'Say this out loud in Egyptian'), h('h2', { class: 'note-title big' }, sentence.en), answer,
-      h('p', { class: 'hint' }, 'Try before you look, even if you only have half of it.')],
-    button('Show me', () => {
+    const graded = canListen() && state.settings.speaking;
+    const words = h('span', { class: 'ar large', lang: 'ar-EG', dir: 'rtl' });
+    const answer = h('div', { class: 'reveal', hidden: true }, words, h('span', { class: 'latin' }, sentence.tr), sounds(sentence));
+    const note = h('p', { class: 'hint', role: 'status' }, graded
+      ? 'Try from memory first. Your phone’s own speech recognition does the listening, and Apple or Google may process the recording.'
+      : 'Try before you look, even if you only have half of it.');
+    let ear = null;
+
+    const paint = (marks) => {
+      const shown = sentence.ar.split(' ');
+      words.replaceChildren(...shown.flatMap((word, i) => [ar(word, marks ? `said ${band(marks[i].score)}` : ''), ' ']));
+    };
+    const speakButton = (text, cls) => (graded ? h('button', { type: 'button', class: `btn mic ${cls}`, onclick: attempt }, icon('mic'), text) : null);
+    const reveal = () => {
+      paint();
       answer.hidden = false;
       say(sentence);
-      ui.foot.replaceChildren(h('p', { class: 'hint' }, 'Now copy it out loud, twice.'), button('Next', next));
-    }));
+      note.textContent = 'Now copy it out loud, twice.';
+      ui.foot.replaceChildren(...[speakButton('Say it', 'quiet'), button('Next', next)].filter(Boolean));
+    };
+    const start = () => ui.foot.replaceChildren(...[speakButton('Speak', 'primary'), button('Show me', reveal, graded ? 'quiet' : 'primary')].filter(Boolean));
+
+    async function attempt() {
+      hush();
+      answer.hidden = true;
+      note.textContent = 'Say it now, in Egyptian.';
+      ear = listen((text) => { note.replaceChildren('Hearing: ', ar(text, 'inline')); });
+      ui.foot.replaceChildren(h('button', { type: 'button', class: 'btn mic listening', onclick: ear.stop }, icon('mic'), 'Listening. Tap when done.'));
+      const { guesses, error } = await ear.result;
+      ear = null;
+      if (!note.isConnected || error === 'cancelled') return;
+      if (error) {
+        note.textContent = MIC_TROUBLE[error];
+        start();
+        return;
+      }
+      const grade = bestGrade(sentence.ar, guesses);
+      const result = band(grade.score);
+      const clear = grade.words.filter((w) => band(w.score) === 'good').length;
+      paint(grade.words);
+      answer.hidden = false;
+      note.replaceChildren('Your phone heard: ', ar(grade.heard, 'inline'));
+      chime({ good: 'right', close: 'tap', miss: 'wrong' }[result], 1);
+      ui.foot.replaceChildren(h('div', { class: `verdict ${result === 'good' ? 'good' : result === 'close' ? 'close' : 'bad'}`, role: 'status' },
+        cat(result === 'miss' ? 'sad' : 'happy'),
+        h('div', { class: 'verdict-text' },
+          h('strong', {}, `${Math.round(grade.score * 100)}%. ${{ good: praise(0), close: 'Nearly there', miss: 'Not clear yet' }[result]}`),
+          h('span', {}, `${clear} of ${grade.words.length} ${grade.words.length === 1 ? 'word' : 'words'} came through clearly.`)),
+        h('div', { class: 'pair' }, speakButton('Try again', 'quiet'), button('Next', next))));
+      if (result === 'good') confetti(words, 18);
+      setTimeout(() => { if (words.isConnected && !ear) say(sentence); }, state.settings.effects ? 700 : 0);
+    }
+
+    ui.show([h('p', { class: 'ask' }, 'Say this out loud in Egyptian'), h('h2', { class: 'note-title big' }, sentence.en), answer, note]);
+    start();
+    ui.leave = () => ear?.cancel();
   },
 
   mission({ unit }, { ui, next }) {

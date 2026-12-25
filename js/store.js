@@ -3,7 +3,7 @@ const KEY = 'arabic101.v1';
 const fresh = () => ({
   version: 1,
   start: null, // the step the learner chose to start from
-  settings: { vowels: true, latin: true, autoplay: true, effects: true, heardVoice: false },
+  settings: { vowels: true, latin: true, autoplay: true, effects: true, speaking: true, heardVoice: false },
   done: {}, // stepId -> ISO date
   cards: {}, // "wordId|r" or "wordId|p" -> FSRS card
   custom: {}, // wordId -> { id, ar, tr, en }
