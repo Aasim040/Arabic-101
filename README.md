@@ -16,6 +16,7 @@ A free web app for learning **Egyptian Arabic** (the Cairo dialect), from the al
 
 - Progress is saved only in your browser on that device. Use Settings to save a backup.
 - Lesson audio is made with an AI voice, [VoiceTut-TTS](https://huggingface.co/mohammedaly22/VoiceTut-TTS) (Apache 2.0). Each clip was checked by a speech recognizer, not by a person. Your own words, and phrases without a clip, use the device's Arabic voice, which is normally Modern Standard.
+- "Say it yourself" is graded with the browser's own speech recognition, so Apple or Google may process the recording. The app never stores it, and the grading can be turned off in Settings.
 - The Latin spelling shows the Cairo pronunciation.
 - The Arabic hasn't been reviewed by a native speaker yet. Corrections are welcome.
 

@@ -47,5 +47,5 @@ One unit a week is a comfortable pace, which makes the 20 units about five month
 
 - The Arabic was written with AI help and has not been checked by a native speaker.
 - Lesson audio comes from an AI voice trained on Egyptian speech. A speech recognizer checked it, but no person has. Words without a clip use the device's voice, which speaks Modern Standard Arabic.
-- The app can't hear you, so speaking practice relies on your own ear.
+- Speaking practice is graded with the browser's own speech recognition, compared by sound. It shows whether your words can be understood, not how good your accent is. Apple's recognizer has no Egyptian setting, so it listens for Saudi Arabic and can mishear good Egyptian. Apple or Google may process the recording. The app doesn't keep it.
 - Transliteration shows words as they are said in Cairo, with long vowels doubled and ʿ for ع, ʾ for a glottal stop, and dots under heavy letters.

@@ -246,6 +246,16 @@ input:not([type=checkbox], [type=file]), textarea { width: 100%; min-height: 48p
 .grade.g0 { background: var(--stop-tint); color: var(--stop); }
 .grade.g2 { background: var(--enamel); color: #fff; }
 
+.mic { display: flex; align-items: center; justify-content: center; gap: .5rem; }
+.mic.listening { background: var(--stop); color: var(--surface); animation: listening 1.4s infinite; }
+.said { border-bottom: 3px solid var(--go); }
+.said.close { border-color: var(--line-a1); border-bottom-style: dashed; }
+.said.miss { border-color: var(--stop); border-bottom-style: dotted; color: var(--stop); }
+.verdict.close { background: var(--tint); }
+.verdict.close strong { color: var(--accent); }
+.verdict .pair { grid-column: 1 / -1; }
+.verdict .pair .btn { grid-column: auto; }
+
 /* Movement */
 .cat { width: 64px; flex: none; }
 .cat svg { display: block; width: 100%; overflow: visible; }
@@ -281,6 +291,7 @@ input:not([type=checkbox], [type=file]), textarea { width: 100%; min-height: 48p
 .option.bad, .build-line.bad { animation: shake .4s; }
 .build-line .tile { animation: pop .2s; }
 .station.here .stop { animation: pulse 2s infinite; }
+@keyframes listening { 50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--stop) 25%, transparent); } }
 @keyframes tail { 50% { transform: rotate(14deg); } }
 @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
 @keyframes hop { 0%, 100% { transform: none; } 20% { transform: scale(1.08, .9); } 55% { transform: translateY(-16px) scale(.96, 1.05); } }

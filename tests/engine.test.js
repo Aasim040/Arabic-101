@@ -9,6 +9,7 @@ import { normalise, segments, speakable, letterForms, clipName, fold } from '../
 import { clips } from '../js/content/clips.js';
 import { wav } from '../js/effects.js';
 import { rankVoice } from '../js/speech.js';
+import { gradeSpeech, bestGrade, band } from '../js/listen.js';
 
 const DAY = 86400000;
 const now = new Date('2026-03-01T10:00:00');
@@ -133,4 +134,33 @@ test('the offline list matches the files on disk', () => {
   const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? walk(`${dir}/${f.name}`) : `${dir}/${f.name}`));
   const actual = ['js', 'css', 'fonts', 'icons'].flatMap(walk).filter((f) => /\.(js|mjs|css|woff2|png)$/.test(f)).sort();
   assert.deepEqual(listed, actual);
+});
+
+test('speaking: the right phrase scores well however a recognizer spells it', () => {
+  const same = [
+    ['أَنَا مِن مَصْر', 'انا من مصر'],
+    ['دَه كِتَاب جِدِيد', 'ده كتاب غديد'],
+    ['إِنْتِي مَصْرِيَّة؟', 'انت مصرية'],
+    ['عَنْدِي أَخّ وِأُخْت', 'عندي اخ واخت'],
+    ['عَنْدِي خَمْسَة', 'عندي ٥'],
+  ];
+  for (const [ar, heard] of same) assert.equal(band(gradeSpeech(ar, heard).score), 'good', `${ar} / ${heard} ${gradeSpeech(ar, heard).score}`);
+  for (const unit of units) for (const s of unit.sentences) {
+    const { score, words } = gradeSpeech(s.ar, s.ar);
+    assert.equal(score, 1);
+    assert.equal(words.length, s.ar.split(' ').length, s.ar);
+  }
+});
+
+test('speaking: a wrong or missing word is the one marked', () => {
+  const { words } = gradeSpeech('دَه كِتَاب جِدِيد', 'ده جديد');
+  assert.deepEqual(words.map((w) => band(w.score)), ['good', 'miss', 'good']);
+  assert.equal(gradeSpeech('أَنَا مِن مَصْر', '').score, 0);
+  const all = units.flatMap((u) => u.sentences);
+  const passed = all.filter((s, i) => band(gradeSpeech(s.ar, all[(i + 7) % all.length].ar).score) === 'good');
+  assert.deepEqual(passed, []);
+});
+
+test('speaking: the kindest of several guesses counts', () => {
+  assert.equal(bestGrade('فِين المُفْتَاح؟', ['في المطار', 'فين المفتاح']).heard, 'فين المفتاح');
 });
