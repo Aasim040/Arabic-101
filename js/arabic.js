@@ -14,6 +14,13 @@ export function speakable(ar, tr = '') {
   return tr && !/q/i.test(tr) ? ar.replace(/ق/g, 'أ') : ar;
 }
 
+/** A short, stable file name for a phrase's recording (FNV-1a). */
+export function clipName(ar) {
+  let hash = 0x811c9dc5;
+  for (const byte of new TextEncoder().encode(ar.normalize('NFC'))) hash = Math.imul(hash ^ byte, 0x01000193) >>> 0;
+  return hash.toString(16).padStart(8, '0');
+}
+
 /** Split a note into plain text and Arabic runs written as {…}. */
 export function segments(text) {
   return text.split(/(\{[^}]+\})/).filter(Boolean)

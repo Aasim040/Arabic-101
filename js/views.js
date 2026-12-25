@@ -1,6 +1,6 @@
 import { h, icon } from './dom.js';
 import { ar, latin, rich, plate, button, soundButton, sounds } from './ui.js';
-import { hasVoice, say } from './speech.js';
+import { hasVoice, hasDeviceVoice, say } from './speech.js';
 import { state, save, saveFailed, backup, restore, reset, week } from './store.js';
 import { dueKeys, isSolid, newCards } from './srs.js';
 import { lessons, units, course, unitById, wordById, letterById, UNIT_STEPS, LETTER_STEPS, STRANDS, stepId } from './content/index.js';
@@ -228,9 +228,9 @@ export function settings() {
       toggle('latin', 'Latin spelling', 'Shows how words sound. Hide it once you trust your reading.'),
       toggle('autoplay', 'Play sound automatically', 'When a new word or letter appears.')),
     h('section', { class: 'card' }, h('h2', {}, 'Sound'),
-      hasVoice() ? [h('p', {}, 'Sound comes from your device’s Arabic voice. Phones usually have a Modern Standard voice and not a Cairo one, so when the voice and the Latin spelling disagree, trust the spelling.'), h('div', { class: 'example' }, ar(sample.ar, 'mid'), sounds(sample))]
+      hasDeviceVoice() ? [h('p', {}, 'Sound comes from your device’s Arabic voice. Phones usually have a Modern Standard voice and not a Cairo one, so when the voice and the Latin spelling disagree, trust the spelling.'), h('div', { class: 'example' }, ar(sample.ar, 'mid'), sounds(sample))]
         : [h('p', {}, 'This device hasn’t listed an Arabic voice, but it may still have one. Turn your volume up and test it.'),
-          h('div', { class: 'pair' }, button('Play a test', () => say(sample, { anyway: true })),
+          h('div', { class: 'pair' }, button('Play a test', () => say(sample, { device: true })),
             button('I heard Arabic', () => { state.settings.heardVoice = true; save(); window.dispatchEvent(new Event('hashchange')); }, 'quiet')),
           h('p', { class: 'hint' }, 'If you heard nothing on an iPhone, open Settings, Accessibility, then Read & Speak (Spoken Content on older versions), then Voices, and look for Arabic. Then close this app and open it again.')]),
     h('section', { class: 'card' }, h('h2', {}, 'Keep your progress safe'),

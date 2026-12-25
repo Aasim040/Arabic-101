@@ -1,6 +1,6 @@
 import { h, icon } from './dom.js';
 import { bare, segments } from './arabic.js';
-import { say, hasVoice } from './speech.js';
+import { say, canSay } from './speech.js';
 import { state } from './store.js';
 
 /** Arabic text, with or without vowel marks depending on the setting. */
@@ -10,7 +10,7 @@ export const ar = (text, cls = '', keepMarks = false) =>
 export const latin = (text) => (state.settings.latin && text ? h('span', { class: 'latin' }, text) : null);
 
 export function soundButton(phrase, { slow = false, label } = {}) {
-  if (!hasVoice()) return null;
+  if (!canSay(phrase)) return null;
   return h('button', {
     type: 'button',
     class: 'sound',
@@ -19,7 +19,7 @@ export function soundButton(phrase, { slow = false, label } = {}) {
   }, icon('sound'), slow ? h('small', {}, 'slow') : null);
 }
 
-export const sounds = (phrase) => (hasVoice() ? h('div', { class: 'sounds' }, soundButton(phrase), soundButton(phrase, { slow: true })) : null);
+export const sounds = (phrase) => (canSay(phrase) ? h('div', { class: 'sounds' }, soundButton(phrase), soundButton(phrase, { slow: true })) : null);
 
 /** Note text, where {…} marks Arabic. */
 export const rich = (text) => segments(text).map((s) => (s.ar ? ar(s.ar, 'inline', true) : s.text));
