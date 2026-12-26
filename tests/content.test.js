@@ -16,7 +16,7 @@ const fromLatin = (tr) => assimilate(squash([...tr.toLowerCase()
   .replace(/kh/g, 'x').replace(/sh/g, 'š').replace(/gh/g, 'ġ')].filter((c) => 'btsgḥxdzršṣḍṭẓʿġfklmnh'.includes(c)).join('')));
 
 const phrases = [
-  ...units.flatMap((u) => [...u.words, ...u.sentences, ...u.story.lines]),
+  ...units.flatMap((u) => [...u.words, ...u.added, ...u.sentences, ...u.drills, ...u.story.lines]),
   ...lessons.flatMap((l) => [...l.read, ...l.letters.map((x) => x.ex)]),
 ];
 
@@ -36,7 +36,7 @@ test('the Latin spelling has the same consonants as the Arabic', () => {
 });
 
 test('ids are unique', () => {
-  const words = units.flatMap((u) => u.words.map((w) => w.id));
+  const words = units.flatMap((u) => [...u.words, ...u.added].map((w) => w.id));
   assert.equal(new Set(words).size, words.length);
   assert.equal(new Set(course.map((s) => s.id)).size, course.length);
 });
@@ -60,5 +60,30 @@ test('Arabic text holds no stray Latin letters, and Latin spelling no Arabic', (
 });
 
 test('words in one unit have different meanings, so choices are never ambiguous', () => {
-  for (const u of units) assert.equal(new Set(u.words.map((w) => w.en)).size, u.words.length, u.id);
+  for (const u of units) {
+    const all = [...new Set([...u.words, ...u.needed])];
+    assert.equal(new Set(all.map((w) => w.en)).size, all.length, u.id);
+  }
+});
+
+test('every gap has one right answer and different wrong ones', () => {
+  for (const u of units) {
+    assert.ok(u.drills.length >= 5, u.id);
+    assert.ok(u.needed.length && u.needed.every(Boolean), u.id);
+    for (const d of u.drills) {
+      assert.ok(d.gap && d.en && d.tr && d.after !== undefined, d.en);
+      assert.doesNotMatch(d.ar, /[[\]]/, d.en);
+      assert.equal(d.wrong.length, 2, d.en);
+      assert.equal(new Set([d.gap, ...d.wrong].map((x) => x.normalize('NFC'))).size, 3, d.en);
+    }
+  }
+});
+
+test('no word is taught twice under two entries', () => {
+  const seen = new Map();
+  for (const w of units.flatMap((u) => [...u.words, ...u.added])) {
+    const key = w.ar.normalize('NFC');
+    assert.ok(!seen.has(key), `${w.id} repeats ${seen.get(key)}`);
+    seen.set(key, w.id);
+  }
 });

@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { newCards, grade, preview, dueKeys, GRADES } from '../js/srs.js';
 import { parse } from '../js/store.js';
 import { units, lessons, UNIT_STEPS } from '../js/content/index.js';
-import { unitQueue, letterQueue, practiceQueue, choice, build } from '../js/exercises.js';
+import { unitQueue, letterQueue, practiceQueue, freshQueue, choice, build, turns, speakers } from '../js/exercises.js';
 import { normalise, segments, speakable, letterForms, clipName, fold } from '../js/arabic.js';
 import { clips } from '../js/content/clips.js';
 import { wav } from '../js/effects.js';
@@ -100,7 +100,7 @@ test('Arabic helpers', () => {
 });
 
 test('each phrase gets its own clip name, and listed clips match the files', () => {
-  const texts = new Set([...units.flatMap((u) => [...u.words, ...u.sentences, ...u.story.lines]), ...lessons.flatMap((l) => [...l.read, ...l.letters.map((x) => x.ex)])].map((p) => p.ar.normalize('NFC')));
+  const texts = new Set([...units.flatMap((u) => [...u.words, ...u.added, ...u.sentences, ...u.drills, ...u.story.lines]), ...lessons.flatMap((l) => [...l.read, ...l.letters.map((x) => x.ex)])].map((p) => p.ar.normalize('NFC')));
   const names = new Set([...texts].map(clipName));
   assert.equal(names.size, texts.size);
   for (const name of clips) assert.ok(names.has(name), `${name} isn't used by any lesson`);
@@ -163,4 +163,32 @@ test('speaking: a wrong or missing word is the one marked', () => {
 
 test('speaking: the kindest of several guesses counts', () => {
   assert.equal(bestGrade('فِين المُفْتَاح؟', ['في المطار', 'فين المفتاح']).heard, 'فين المفتاح');
+});
+
+test('a conversation is preceded only by the words not met yet', () => {
+  const [u] = units;
+  const known = new Set([u.needed[0].id]);
+  const words = (q) => q.filter((i) => i.type === 'word').map((i) => i.word.id);
+  assert.deepEqual(words(unitQueue(u, 'story', { known })), u.needed.slice(1).map((w) => w.id));
+  assert.deepEqual(words(freshQueue(u, known)), u.needed.slice(1).map((w) => w.id));
+});
+
+test('dictation uses real lines and can be rebuilt', () => {
+  for (const u of units) {
+    const heard = unitQueue(u, 'story', { sound: true }).filter((q) => q.heard);
+    assert.equal(heard.length, 2, u.id);
+    for (const q of heard) {
+      assert.equal(normalise(q.target.join(' ')), normalise(q.sentence.ar));
+      assert.ok(q.target.every((t) => q.tiles.includes(t)));
+    }
+    assert.ok(!unitQueue(u, 'story', { sound: false }).some((q) => q.heard));
+  }
+});
+
+test('acting a part covers all of that person’s lines in order', () => {
+  for (const { story } of units) for (const who of speakers(story)) {
+    const mine = turns(story, who);
+    assert.deepEqual(mine.map((t) => t.sentence), story.lines.filter((l) => l.who === who));
+    assert.ok(mine.every((t) => t.before.every((l) => l.who !== who)));
+  }
 });

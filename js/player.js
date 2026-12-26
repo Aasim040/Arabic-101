@@ -2,11 +2,11 @@ import { h, icon } from './dom.js';
 import { ar, latin, sounds, soundButton, rich, button } from './ui.js';
 import { letterForms, normalise } from './arabic.js';
 import { NON_JOINERS } from './content/letters.js';
-import { say, hush, hasVoice } from './speech.js';
+import { say, hush, hasVoice, canSay } from './speech.js';
 import { cat, chime, confetti } from './effects.js';
-import { shuffle, distractors } from './exercises.js';
+import { shuffle, distractors, speakers, turns } from './exercises.js';
 import { canListen, listen, bestGrade, band } from './listen.js';
-import { remember } from './learn.js';
+import { remember, rememberSentence } from './learn.js';
 import { state, save, logTime } from './store.js';
 
 const MAX_SECONDS_PER_ITEM = 90; // don't count time when the phone was put down
@@ -71,6 +71,9 @@ export function play(root, { queue, strand, onExit, onDone }) {
     else render();
   };
 
+  /** Put more items straight after this one. */
+  const insert = (more) => items.splice(index + 1, 0, ...more);
+
   // `aloud` is the phrase to say once the ding has rung.
   const verdict = (right, item, answer, aloud) => {
     streak = right ? streak + 1 : 0;
@@ -98,7 +101,7 @@ export function play(root, { queue, strand, onExit, onDone }) {
   function render() {
     ui.progress(index / items.length);
     const item = items[index];
-    VIEWS[item.type](item, { ui, next, verdict });
+    VIEWS[item.type](item, { ui, next, verdict, insert });
   }
   render();
 }
@@ -177,6 +180,20 @@ const VIEWS = {
       (right) => verdict(right, item, h('span', {}, options[answer])));
   },
 
+  drill(item, { ui, verdict }) {
+    const { drill, options } = item;
+    // Marks always show here, because they are often the only difference between the choices.
+    const gap = h('span', { class: 'gap' }, '\u00a0');
+    const line = h('span', { class: 'ar large', lang: 'ar-EG', dir: 'rtl' }, drill.before, gap, drill.after);
+    choose(ui, [h('p', { class: 'ask' }, 'Fill the gap'), h('h2', { class: 'note-title' }, drill.en), h('div', { class: 'face' }, line)], options, drill.gap,
+      (o) => ar(o, 'mid', true),
+      (right) => {
+        gap.textContent = drill.gap;
+        gap.classList.add('filled');
+        verdict(right, item, h('span', { class: 'latin' }, drill.tr), drill);
+      }, true);
+  },
+
   decode({ word }, { ui, next }) {
     const answer = h('div', { class: 'reveal', hidden: true }, h('span', { class: 'latin' }, word.tr), h('p', { class: 'meaning' }, word.en), sounds(word));
     ui.show([h('p', { class: 'ask' }, 'Read this out loud, right to left'), h('div', { class: 'face' }, ar(word.ar, 'huge', true), answer)],
@@ -184,7 +201,7 @@ const VIEWS = {
   },
 
   build(item, { ui, verdict }) {
-    const { sentence, target, tiles } = item;
+    const { sentence, target, tiles, heard } = item;
     const picked = [];
     const line = h('div', { class: 'build-line ar', dir: 'rtl', lang: 'ar-EG', 'aria-label': 'Your sentence' });
     const bank = h('div', { class: 'bank', dir: 'rtl' });
@@ -192,7 +209,7 @@ const VIEWS = {
       const right = normalise(picked.map((i) => tiles[i]).join(' ')) === normalise(target.join(' '));
       line.classList.add(right ? 'good' : 'bad');
       ui.foot.parentElement.querySelectorAll('.tile').forEach((t) => { t.disabled = true; });
-      verdict(right, item, h('span', {}, ar(sentence.ar, 'inline'), ' ', h('span', { class: 'latin' }, sentence.tr)), sentence);
+      verdict(right, item, h('span', {}, ar(sentence.ar, 'inline'), ' ', h('span', { class: 'latin' }, sentence.tr), heard ? [' ', sentence.en] : null), sentence);
     });
     const draw = () => {
       line.replaceChildren(...picked.map((i, at) => tile(i, () => { picked.splice(at, 1); draw(); })));
@@ -205,38 +222,68 @@ const VIEWS = {
     };
     const tile = (i, onclick) => h('button', { type: 'button', class: 'tile', onclick }, ar(tiles[i]));
     draw();
-    ui.show([h('p', { class: 'ask' }, 'Build this in Egyptian'), h('h2', { class: 'note-title' }, sentence.en), line, bank], check);
+    ui.show([...(heard
+      ? [h('p', { class: 'ask' }, 'Build what you hear'), h('div', { class: 'face' }, sounds(sentence))]
+      : [h('p', { class: 'ask' }, 'Build this in Egyptian'), h('h2', { class: 'note-title' }, sentence.en)]), line, bank], check);
+    if (heard) say(sentence);
   },
 
   story({ story }, { ui, next }) {
     let playing = false;
+    let hidden = hasVoice(); // listen before reading
+    const box = h('div', { class: `story ${hidden ? 'unread' : ''}` });
+    const hint = h('p', { class: 'hint', role: 'status' }, hidden
+      ? 'Listen first, without the words. Catch what you can, as often as you like.'
+      : 'Read it once without help. Then tap a line to see the English.');
     const rows = story.lines.map((line) => {
       const english = h('p', { class: 'line-en', hidden: true }, line.en);
-      const row = h('button', { type: 'button', class: 'line', onclick: () => { playing = false; english.hidden = !english.hidden; say(line); } },
-        h('small', {}, line.who), ar(line.ar, 'mid'), latin(line.tr), english);
-      return row;
+      return h('button', { type: 'button', class: 'line', onclick: () => {
+        playing = false;
+        if (!hidden) english.hidden = !english.hidden;
+        say(line);
+      } }, h('small', {}, line.who), h('span', { class: 'line-text' }, ar(line.ar, 'mid'), latin(line.tr)), english);
     });
-    const playAll = async () => {
+    box.append(...rows);
+    const playAll = async (slow) => {
       if (playing) { playing = false; hush(); return; }
       playing = true;
       for (const [i, line] of story.lines.entries()) {
         if (!playing || !rows[i].isConnected) break;
         rows.forEach((r, j) => r.classList.toggle('now', j === i));
         rows[i].scrollIntoView({ block: 'center', behavior: 'smooth' });
-        await say(line);
+        await say(line, { slow });
       }
       rows.forEach((r) => r.classList.remove('now'));
       playing = false;
     };
+    const questions = button('Answer the questions', () => { playing = false; next(); });
+    const show = button('Show the words', () => {
+      hidden = false;
+      box.classList.remove('unread');
+      hint.textContent = 'Listen again and follow along. Tap a line to hear it and see the English.';
+      ui.foot.replaceChildren(questions);
+    });
     ui.show([
       h('h2', { class: 'note-title' }, story.title),
-      h('p', { class: 'hint' }, hasVoice() ? 'Listen once without looking anything up. Then tap a line to hear it again and see the English.' : 'Read it once without help. Then tap a line to see the English.'),
-      hasVoice() ? h('button', { type: 'button', class: 'btn quiet play-all', onclick: playAll }, icon('sound'), 'Play the conversation') : null,
-      h('div', { class: 'story' }, rows),
-    ], button('Answer three questions', () => { playing = false; next(); }));
+      hint,
+      hasVoice() ? h('div', { class: 'pair' },
+        h('button', { type: 'button', class: 'btn quiet', onclick: () => playAll(false) }, icon('sound'), 'Play'),
+        h('button', { type: 'button', class: 'btn quiet', onclick: () => playAll(true) }, icon('sound'), 'Slowly')) : null,
+      box,
+    ], hidden ? show : questions);
   },
 
-  speak({ sentence }, { ui, next }) {
+  role({ story }, { ui, next, insert }) {
+    ui.show([
+      h('p', { class: 'ask' }, 'Act it out'),
+      h('h2', { class: 'note-title' }, story.title),
+      h('p', { class: 'note-body' }, 'You take one part and the app plays the rest. Who do you want to be?'),
+      h('div', { class: 'options' }, speakers(story).map((who) => h('button', { type: 'button', class: 'option', onclick: () => { insert(turns(story, who)); next(); } }, who))),
+    ], button('Skip this', next, 'quiet'));
+  },
+
+  speak({ sentence, before }, { ui, next }) {
+    if (sentence.id) rememberSentence(sentence.id);
     const graded = canListen() && state.settings.speaking;
     const words = h('span', { class: 'ar large', lang: 'ar-EG', dir: 'rtl' });
     const answer = h('div', { class: 'reveal', hidden: true }, words, h('span', { class: 'latin' }, sentence.tr), sounds(sentence));
@@ -290,9 +337,11 @@ const VIEWS = {
       setTimeout(() => { if (words.isConnected && !ear) say(sentence); }, state.settings.effects ? 700 : 0);
     }
 
-    ui.show([h('p', { class: 'ask' }, 'Say this out loud in Egyptian'), h('h2', { class: 'note-title big' }, sentence.en), answer, note]);
+    const heard = (before || []).map((line) => h('div', { class: 'line' }, h('small', {}, line.who), ar(line.ar, 'mid'), latin(line.tr), soundButton(line)));
+    ui.show([...heard, h('p', { class: 'ask' }, before ? `Your turn, ${sentence.who}. Say this in Egyptian` : 'Say this out loud in Egyptian'), h('h2', { class: 'note-title big' }, sentence.en), answer, note]);
     start();
     ui.leave = () => ear?.cancel();
+    (async () => { for (const line of before || []) if (!note.isConnected || !(await say(line))) break; })();
   },
 
   mission({ unit }, { ui, next }) {
@@ -355,9 +404,12 @@ export function review(root, { keys, lookup, grade, preview, GRADES, onExit, onD
     const recall = key.endsWith('|p');
     const card = state.cards[key];
     const spoken = word.say || word;
+    // Every other time, a familiar word is asked by ear instead of by sight.
+    const byEar = !recall && !word.say && card.reps % 2 === 1 && canSay(word);
+    const size = word.sentence ? 'large' : 'huge';
     const answer = h('div', { class: 'reveal', hidden: true },
-      recall ? ar(word.ar, 'huge') : null, word.tr ? h('span', { class: 'latin' }, word.tr) : null,
-      recall ? null : h('p', { class: 'meaning' }, word.en), sounds(spoken));
+      recall || byEar ? ar(word.ar, size) : null, word.tr ? h('span', { class: 'latin' }, word.tr) : null,
+      recall ? null : h('p', { class: 'meaning' }, word.en), byEar ? null : sounds(spoken));
     const days = preview(card);
     const settle = (g) => {
       const again = g === GRADES[0];
@@ -368,14 +420,15 @@ export function review(root, { keys, lookup, grade, preview, GRADES, onExit, onD
       render();
     };
     ui.show([
-      h('p', { class: 'ask' }, recall ? 'Say it in Egyptian' : 'What does this mean?'),
-      h('div', { class: 'face' }, recall ? h('p', { class: 'meaning big' }, word.en) : ar(word.ar, 'huge'), answer),
+      h('p', { class: 'ask' }, recall ? 'Say it in Egyptian' : byEar ? 'Listen. What does this mean?' : 'What does this mean?'),
+      h('div', { class: 'face' }, recall ? h('p', { class: 'meaning big' }, word.en) : byEar ? sounds(word) : ar(word.ar, 'huge'), answer),
     ], button('Show answer', () => {
       answer.hidden = false;
       say(spoken);
       ui.foot.replaceChildren(h('div', { class: 'grades' }, GRADES.map((g, i) => h('button', { type: 'button', class: `grade g${i}`, onclick: () => settle(g) },
         g.name, h('small', {}, repeat ? (i ? 'done' : 'again') : i ? `${days[i]} day${days[i] === 1 ? '' : 's'}` : 'today')))));
     }));
+    if (byEar) say(word);
   };
   render();
 }

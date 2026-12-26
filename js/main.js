@@ -1,8 +1,8 @@
 import { state, save } from './store.js';
 import { grade, preview, GRADES } from './srs.js';
 import { hasVoice, hush, prepare } from './speech.js';
-import { unitQueue, letterQueue, practiceQueue } from './exercises.js';
-import { lessons, units, stepById } from './content/index.js';
+import { unitQueue, letterQueue, practiceQueue, freshQueue, drill, shuffle } from './exercises.js';
+import { lessons, units, unitById, stepById, stepId } from './content/index.js';
 import { play, review, speed } from './player.js';
 import * as views from './views.js';
 import { button } from './ui.js';
@@ -15,6 +15,11 @@ function wordsSoFar(unit) {
   const ids = new Set(met.map((w) => w.id));
   return [...met, ...unit.words.filter((w) => !ids.has(w.id))];
 }
+
+/** Drills from units whose patterns are done. */
+const drillsDone = (except) => units.filter((u) => u !== except && state.done[stepId(u.id, 'patterns')]).flatMap((u) => u.drills);
+const metIds = () => new Set(views.learnedWords().map((w) => w.id));
+const phrasesIn = (queue) => queue.flatMap((i) => [i.word, i.sentence, i.drill, i.letter?.ex, ...(i.story?.lines || [])]).filter((p) => p?.ar);
 
 function finish(entry, lines) {
   state.done[entry.id] = new Date().toISOString();
@@ -40,8 +45,8 @@ function runStep(id) {
 
   const sound = hasVoice();
   const known = kind === 'letters' ? lessons.slice(0, lessons.indexOf(parent)).flatMap((l) => l.letters) : [];
-  const queue = kind === 'letters' ? letterQueue(parent, step.key, known, { sound }) : unitQueue(parent, step.key, { sound });
-  prepare(queue.flatMap((i) => [i.word, i.sentence, i.letter?.ex, ...(i.story?.lines || [])]).filter((p) => p?.ar));
+  const queue = kind === 'letters' ? letterQueue(parent, step.key, known, { sound }) : unitQueue(parent, step.key, { sound, known: metIds(), earlier: drillsDone(parent) });
+  prepare(phrasesIn(queue));
   play(root, {
     queue,
     strand: step.strand,
@@ -80,17 +85,35 @@ function route() {
       });
       return;
     }
+    case 'fresh': {
+      const parent = unitById.get(arg);
+      if (!parent) { go('#/today'); return; }
+      const queue = freshQueue(parent, metIds());
+      prepare(phrasesIn(queue));
+      play(root, {
+        queue,
+        strand: 'study',
+        onExit: () => go('#/today'),
+        onDone: () => {
+          state.done[stepId(parent.id, 'fresh')] = new Date().toISOString();
+          save();
+          views.finished(root, { title: `${parent.title}: up to date`, lines: ['The new words join tomorrow’s review.'], action: null });
+        },
+      });
+      return;
+    }
     case 'practice': {
       const met = views.learnedWords();
-      const words = arg ? met.filter((w) => w.unit === arg) : met;
+      const words = views.weakestFirst(arg ? met.filter((w) => w.unit === arg) : met);
       if (!words.length) { go('#/words'); return; }
-      const queue = practiceQueue(words, [...met, ...units[0].words], { sound: hasVoice() });
-      prepare(words);
+      const drills = arg ? [] : shuffle(drillsDone()).slice(0, 5).map(drill);
+      const queue = [...practiceQueue(words, [...met, ...units[0].words], { sound: hasVoice() }), ...drills];
+      prepare(phrasesIn(queue));
       play(root, {
         queue,
         strand: 'study',
         onExit: () => go('#/words'),
-        onDone: () => views.finished(root, { score: queue.length, title: ` ${queue.length === 1 ? 'word' : 'words'} practiced`, lines: ['This is extra practice, so it doesn’t change your daily review.'], action: button('Practice more', route) }),
+        onDone: () => views.finished(root, { score: queue.length, title: ` ${queue.length === 1 ? 'question' : 'questions'} practiced`, lines: ['Your shakiest words came first. This is extra practice, so it doesn’t change your daily review.'], action: button('Practice more', route) }),
       });
       return;
     }

@@ -8,3 +8,10 @@ export function remember(ids, both = true) {
   }
   save();
 }
+
+/** Bring a whole sentence back in the review, from English only. */
+export function rememberSentence(id) {
+  const key = `${id}|p`;
+  state.cards[key] ||= newCards(id)[key];
+  save();
+}

@@ -41,7 +41,7 @@ export default [
         ['Mona', 'Thank God. Would you like some tea?', 'الحَمْدُ لله. تِشْرَب شَاي؟', 'il-ḥamdu li-llaah. tishrab shaay?'],
         ['Karim', 'No, thank you. Goodbye!', 'لَأ شُكْرًا. مَعَ السَّلَامَة!', 'laʾ shukran. maʿa s-salaama!'],
       ],
-      questions: [['When does this happen?', ['In the morning', 'In the evening', 'At night'], 0], ['How is Karim?', ['Tired', 'Fine', 'Ill'], 1], ['Does Karim want tea?', ['Yes', 'No', 'He doesn’t say'], 1]],
+      questions: [['When does this happen?', ['In the morning', 'In the evening', 'At night'], 0], ['How is Karim?', ['Tired', 'Fine', 'Sick'], 1], ['Does Karim want tea?', ['Yes', 'No', 'He doesn’t say'], 1]],
     },
     mission: 'Say a greeting out loud to yourself, a friend or a shopkeeper today. If nobody around you speaks Arabic, say both sides of the staircase chat from memory.',
   },
@@ -152,7 +152,7 @@ export default [
       ['andi', 'عَنْدِي', 'ʿandi', 'I have'],
     ],
     notes: [
-      { title: 'My, your, his, her', body: 'Attach an ending: {أُخْتِي} ukhti my sister, {أُخْتَك} ukhtak your sister (to a man), {أُخْتِك} ukhtik (to a woman), {أُخْتُه} ukhtu his sister, {أُخْتَهَا} ukhtaha her sister.' },
+      { title: 'My, your, his, her', body: 'Attach an ending: {أُخْتِي} ukhti my sister, {أُخْتَك} ukhtak your sister (to a man), {أُخْتِك} ukhtik (to a woman), {أُخْتُه} ukhtu his sister, {أُخْتَهَا} ukhtaha her sister. Father and brother pick up an extra vowel first: {أَبُويَا} abuuya my father, {أَخُوك} akhuuk your brother.' },
       { title: 'I have is “at me”', body: 'Egyptian has no verb “to have”. Use {عَنْد} ʿand plus the same endings: {عَنْدِي} ʿandi I have, {عَنْدَك} ʿandak you have, {عَنْدُه} ʿandu he has, {عَنْدَهَا} ʿandaha she has.' },
     ],
     sentences: [
@@ -205,12 +205,12 @@ export default [
       lines: [
         ['Huda', 'Omar, what time is it?', 'يَا عُمَر، السَّاعَة كَام؟', 'ya ʿumar, is-saaʿa kaam?'],
         ['Omar', 'It’s eight.', 'السَّاعَة تَمَانْيَة.', 'is-saaʿa tamanya.'],
-        ['Huda', 'Eight? The film is at eight and a quarter!', 'تَمَانْيَة؟ الفِيلْم السَّاعَة تَمَانْيَة وِرُبْع!', 'tamanya? il-film is-saaʿa tamanya w-rubʿ!'],
-        ['Omar', 'No problem, the cinema is near.', 'مِش مُشْكِلَة، السِّينِمَا قُرَيِّبَة.', 'mish mushkila, is-sinima ʾurayyiba.'],
+        ['Huda', 'Eight? The movie is at eight and a quarter!', 'تَمَانْيَة؟ الفِيلْم السَّاعَة تَمَانْيَة وِرُبْع!', 'tamanya? il-film is-saaʿa tamanya w-rubʿ!'],
+        ['Omar', 'No problem, the movie theater is near.', 'مِش مُشْكِلَة، السِّينِمَا قُرَيِّبَة.', 'mish mushkila, is-sinima ʾurayyiba.'],
         ['Huda', 'And how many tickets do you have?', 'وِعَنْدَك كَام تَذْكَرَة؟', 'wi-ʿandak kaam tazkara?'],
         ['Omar', 'Two. One for you and one for me.', 'اِتْنِين. وَاحْدَة لِيكِي وِوَاحْدَة لِيَّا.', 'itneen. waḥda liiki wi-waḥda liyya.'],
       ],
-      questions: [['What time is it now?', ['7:45', '8:00', '8:15'], 1], ['When does the film start?', ['8:00', '8:15', '8:30'], 1], ['How many tickets are there?', ['One', 'Two', 'Three'], 1]],
+      questions: [['What time is it now?', ['7:45', '8:00', '8:15'], 1], ['When does the movie start?', ['8:00', '8:15', '8:30'], 1], ['How many tickets are there?', ['One', 'Two', 'Three'], 1]],
     },
     mission: 'Every time you check the time today, say it in Egyptian before you put the phone down. Then say your own phone number digit by digit.',
   },
@@ -287,7 +287,7 @@ export default [
       ['There’s no chair here.', 'مَفِيش كُرْسِي هِنَا', 'mafiish kursi hina'],
     ],
     story: {
-      title: 'The new flat',
+      title: 'The new house',
       lines: [
         ['Huda', 'Come in, come in! This is my new house.', 'اِتْفَضَّلِي، اِتْفَضَّلِي! دَه بِيتِي الجِدِيد.', 'itfaḍḍali, itfaḍḍali! da beeti l-gidiid.'],
         ['Sara', 'It’s lovely! How many rooms are there?', 'جَمِيل! فِيه كَام أُوضَة؟', 'gamiil! fiih kaam ooḍa?'],
@@ -384,7 +384,7 @@ export default [
         ['Karim', 'Great. Thursday at seven, at the café?', 'تَمَام. الخَمِيس السَّاعَة سَبْعَة فِي القَهْوَة؟', 'tamaam. il-khamiis is-saaʿa sabʿa fi l-ʾahwa?'],
         ['Sara', 'God willing!', 'إِنْ شَاءَ الله!', 'in shaaʾ allaah!'],
       ],
-      questions: [['Why is Sara busy today?', ['She has a lesson', 'She has work', 'She’s ill'], 0], ['Which day do they choose?', ['Tuesday', 'Thursday', 'Friday'], 1], ['Where will they meet?', ['At school', 'At home', 'At the café'], 2]],
+      questions: [['Why is Sara busy today?', ['She has a lesson', 'She has work', 'She’s sick'], 0], ['Which day do they choose?', ['Tuesday', 'Thursday', 'Friday'], 1], ['Where will they meet?', ['At school', 'At home', 'At the café'], 2]],
     },
     mission: 'Change your phone calendar’s next three days into Egyptian in your head: what day is it, and are you {فَاضِي} or {فَاضْيَة}?',
   },
