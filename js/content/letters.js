@@ -36,7 +36,7 @@ export const letterLessons = [
       L('ح', 'ḥah', 'ḥ', 'A strong, breathy h from the middle of the throat, like fogging up a mirror.', 'حِلْو', 'ḥilw', 'sweet, nice'),
       L('خ', 'khah', 'kh', 'The ch in Scottish “loch”.', 'خَمْسَة', 'khamsa', 'five'),
     ],
-    read: [R('تَاج', 'taag', 'crown'), R('تَحْت', 'taḥt', 'under'), R('جِبْن', 'gibn', 'cheese'), R('خَبَّاز', 'khabbaaz', 'baker')],
+    read: [R('تَاج', 'taag', 'crown'), R('تَحْت', 'taḥt', 'under'), R('نَجَح', 'nagaḥ', 'he succeeded'), R('خَبَّاز', 'khabbaaz', 'baker')],
   },
   {
     id: 'l4', title: 'Letters that never hold hands', ar: 'د ذ ر ز',
@@ -80,7 +80,7 @@ export const letterLessons = [
       L('ك', 'kaaf', 'k', 'Like English k.', 'كِتَاب', 'kitaab', 'book'),
       L('ل', 'laam', 'l', 'A light l, as in “leaf”.', 'لِيل', 'leel', 'night'),
     ],
-    read: [R('كِتَاب', 'kitaab', 'book'), R('قَلْب', 'ʾalb', 'heart'), R('فِيل', 'fiil', 'elephant'), R('كَلْب', 'kalb', 'dog'), R('قَرِيب', 'ʾurayyib', 'near')],
+    read: [R('كِتَاب', 'kitaab', 'book'), R('قَلْب', 'ʾalb', 'heart'), R('فِيل', 'fiil', 'elephant'), R('كَلْب', 'kalb', 'dog'), R('قُرَيِّب', 'ʾurayyib', 'near')],
   },
   {
     id: 'l8', title: 'The last letters', ar: 'م ه ء ة ى',

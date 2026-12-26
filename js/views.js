@@ -6,7 +6,7 @@ import { state, save, saveFailed, backup, restore, reset, week } from './store.j
 import { dueKeys, isSolid } from './srs.js';
 import { remember } from './learn.js';
 import { fold } from './arabic.js';
-import { lessons, units, course, unitById, wordById, letterById, UNIT_STEPS, LETTER_STEPS, STRANDS, stepId } from './content/index.js';
+import { lessons, units, course, unitById, wordById, letterById, sentenceById, UNIT_STEPS, LETTER_STEPS, STRANDS, stepId } from './content/index.js';
 import { levels, resources, method } from './content/guide.js';
 
 export const SESSION = 30; // most cards in one review sitting
@@ -16,6 +16,8 @@ export function lookup(key) {
   const id = key.split('|')[0];
   const letter = letterById.get(id);
   if (letter) return { ar: letter.ch, tr: letter.name, en: `Sounds like ${letter.sound}`, say: letter.ex };
+  const sentence = sentenceById.get(id);
+  if (sentence) return { ...sentence, sentence: true };
   return wordById.get(id) || state.custom[id] || null;
 }
 export const due = () => dueKeys(state.cards).filter(lookup);
@@ -59,6 +61,8 @@ export function today() {
   else if (reviewed) list.push(row('todo done', 'Review', 'Nothing due right now', h('span', { class: 'tick' }, icon('check'))));
   if (step) list.push(row('todo', step.step.name, `${step.parent.title}, about ${step.step.minutes} minutes`, button(cards.length ? 'Open' : 'Start', () => go(`#/do/${step.id}`), cards.length ? 'quiet' : 'primary')));
   else list.push(row('todo done', 'You’ve finished the course', 'Keep reviewing, and grow My words from real Egyptian', h('span', { class: 'tick' }, icon('check'))));
+  const old = outdated();
+  if (old) list.push(row('todo', `New in ${old.title}`, 'Words and practice added since you finished it', button('Open', () => go(`#/fresh/${old.id}`), 'quiet')));
   if (learned.length >= 12) list.push(row('todo', 'Speed round', `One minute. Best: ${state.best}`, button('Go', () => go('#/speed'), 'quiet')));
 
   return page('Today', [
@@ -131,7 +135,7 @@ export function unit(id) {
     })),
     state.start !== first ? button('Make this my starting point', () => { state.start = first; save(); go('#/today'); }, 'quiet') : null,
     kind === 'unit' ? [
-      h('details', { class: 'card' }, h('summary', {}, `All ${parent.words.length} words`), h('ul', { class: 'words' }, parent.words.map(wordRow))),
+      h('details', { class: 'card' }, h('summary', {}, `All ${parent.words.length + parent.added.length} words`), h('ul', { class: 'words' }, [...parent.words, ...parent.added].map((w) => wordRow(w)))),
       h('details', { class: 'card' }, h('summary', {}, 'Notes'), parent.notes.map((n) => [h('h3', {}, n.title), h('p', {}, rich(n.body))])),
     ] : null,
   ]);
@@ -142,8 +146,17 @@ const wordRow = (w, extra) => h('li', {}, h('div', { class: 'w-ar' }, ar(w.ar, '
 /* ---------- Words ---------- */
 export function learnedWords() {
   const ids = new Set(Object.keys(state.cards).map((k) => k.split('|')[0]));
-  return [...ids].filter((id) => !letterById.has(id)).map((id) => lookup(`${id}|r`)).filter(Boolean);
+  return [...ids].filter((id) => !letterById.has(id) && !sentenceById.has(id)).map((id) => lookup(`${id}|r`)).filter(Boolean);
 }
+
+/** The words most likely to be forgotten first, with a little chance mixed in so practice varies. */
+export function weakestFirst(list) {
+  const hold = (w) => Math.min(...['r', 'p'].map((side) => state.cards[`${w.id}|${side}`]?.stability || 0));
+  return list.map((w) => [w, (hold(w) + 1) * (0.5 + Math.random())]).sort((a, b) => a[1] - b[1]).map(([w]) => w);
+}
+
+/** The first finished unit that has gained material since. */
+const outdated = () => units.find((u) => state.done[stepId(u.id, 'story')] && !state.done[stepId(u.id, 'fresh')] && u.needed.some((w) => !state.cards[`${w.id}|r`]));
 
 /** How well a word is known, from its two review cards. */
 function strength(w) {

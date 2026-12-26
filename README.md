@@ -5,8 +5,8 @@ A free web app for learning **Egyptian Arabic** (the Cairo dialect), from the al
 ## What's in it
 
 - **28 lessons.** Eight on the alphabet, which you can skip, then 20 units covering roughly A1 and A2 on the CEFR scale.
-- **Six short steps in each unit:** two sets of new words, patterns, a conversation to listen to and read, speaking practice, and a speed round.
-- **A daily review** that brings each word back shortly before you would forget it.
+- **Six short steps in each unit:** two sets of new words, patterns with grammar practice, a conversation to hear, read and rebuild by ear, speaking practice where you act out a part, and a speed round.
+- **A daily review** that brings each word and sentence back shortly before you would forget it.
 - **Missions** that take you into real Egyptian outside the app.
 - **My words**, for adding what you pick up from songs, films and people, so the app stays useful after the last unit.
 
